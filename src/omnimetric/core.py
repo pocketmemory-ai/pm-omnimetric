@@ -546,7 +546,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             seen_ = {v.get('part') for v in comps.values() if v.get('kind') == '사라짐'}
             pp_ = A.FP_clean[fia]
             kpp_ = np.asarray(ka_s, dtype=object)[pp_]                                                                             
-            hidp_ = {k for k in set(kpp_.tolist()) if hid[kpp_ == k].all()} if preset != 'simulation' else set()
+            hidp_ = set(kpp_.tolist()) - set(kpp_[~hid].tolist()) if preset != 'simulation' else set()
             gone_s = sorted({k for k in ka_s if k not in kb_s} - seen_)
             kept_ = len(set(ka_s) & kb_s) / max(len(set(ka_s)), 1)
             small_ = []
