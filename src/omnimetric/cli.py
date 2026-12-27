@@ -191,10 +191,11 @@ def _error(a, stage, e, out_hint=None):
                orig=os.path.basename(a.orig) if a is not None else None, opt=os.path.basename(a.opt) if a is not None else None,
                time=datetime.datetime.now().isoformat(timespec='seconds'), trace=traceback.format_exc().strip().splitlines()[-6:])
     rf = _read_fail(e) if stage == 'evaluate' else None
-    if isinstance(e, ImportError) and (getattr(e, 'name', '') or '').split('.')[0] == 'pxr':   # 0.2.3: USD 지원을 안 깐 경우 — '파일 손상'이 아님
-        err.update(reason='missing_usd_support',
-                   msg_ko='USD 파일을 읽으려면 USD 지원을 함께 설치해야 합니다: pip install "pm-omnimetric[usd]"',
-                   msg_en='Reading USD files needs the optional USD support: pip install "pm-omnimetric[usd]"')
+    need = dict(pxr=('usd', 'USD'), ifcopenshell=('ifc', 'IFC'), OCP=('cad', 'STEP/IGES')).get((getattr(e, 'name', '') or '').split('.')[0]) if isinstance(e, ImportError) else None
+    if need:   # 형식 지원을 안 깐 경우 — '파일 손상'이 아님
+        err.update(reason=f'missing_{need[0]}_support',
+                   msg_ko=f'{need[1]} 파일을 읽으려면 {need[1]} 지원을 함께 설치해야 합니다: pip install "pm-omnimetric[{need[0]}]"',
+                   msg_en=f'Reading {need[1]} files needs the optional {need[1]} support: pip install "pm-omnimetric[{need[0]}]"')
     if rf:   # 0.1.1: plain words instead of the parser's error; the original message stays in 'msg' and 'detail'
         err.update(reason='file_unreadable', file=rf, detail=err['msg_en'], msg_ko=READ_FAIL_T['ko'].format(f=rf), msg_en=READ_FAIL_T['en'].format(f=rf))
     out = a.out if a is not None else out_hint

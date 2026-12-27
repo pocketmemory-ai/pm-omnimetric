@@ -1,7 +1,7 @@
 """입력 읽기: GLB/GLTF/OBJ/STL/PLY(트라이앵글) + USD(usda/usdc/usdz).
 FBX는 FBX SDK(fbx 모듈)로 바로 읽음(fbx_sdk.py) — 없으면 FBX2glTF → Blender로 GLB 변환.
 결과: Mesh(V, F, parts, has_color, has_texture, src_glb) — 월드 좌표, 인스턴스는 펼침."""
-import os, sys, subprocess, tempfile, hashlib, json
+import os, sys, subprocess, tempfile, hashlib, importlib.util, json
 from dataclasses import dataclass, field
 import numpy as np, trimesh
 from . import folder, placed, usd_color
@@ -228,6 +228,7 @@ def load(path, tmpdir=None):
         out = os.path.join(cache, _sha1(path) + '_5e-5_5_m.glb')
         reused = os.path.exists(out)   # shown under 'run', so that the report ID stays the same
         if not reused:
+            if CAD_PY == sys.executable and importlib.util.find_spec('OCP') is None: raise ImportError('OCP is not installed', name='OCP')
             tmp_out = out + f'.{os.getpid()}.part.glb'                                                       
             subprocess.run([CAD_PY, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cad_step2glb.py'), path, tmp_out, '0.00005', '5', out[:-4] + '.props.json'], capture_output=True, timeout=1800)
             if os.path.exists(tmp_out):

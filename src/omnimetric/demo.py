@@ -53,6 +53,6 @@ def main(argv=None):
         paths.append(rep)
         print("    report: " + rep, flush=True)
     print("\nOpen the reports in any browser:\n  " + "\n  ".join(paths))
-    print("Next: omnimetric ORIGINAL RESULT --out report   (your own two files; USD, IFC and STEP need: pip install \"pm-omnimetric[cad]\")")
+    print("Next: omnimetric ORIGINAL RESULT --out report   (your own two files; USD, IFC and STEP need: pip install \"pm-omnimetric[usd,ifc,cad]\")")
     print("Example models: UR10e (BSD-3-Clause) and Robotiq 2F-85 (BSD-2-Clause) from MuJoCo Menagerie; see " + os.path.join(HERE, "NOTICE.md"))
     return 1 if bad else 0

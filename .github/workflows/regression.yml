@@ -53,5 +53,7 @@ jobs:
         run: python tests/check_usd_display_color.py
       - name: IFC parts that share the arcs of their sections
         run: python tests/check_ifc_arcs.py
+      - name: Missing optional packages are named
+        run: python tests/check_missing_support.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py
