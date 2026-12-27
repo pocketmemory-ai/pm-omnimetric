@@ -113,7 +113,7 @@ def _mark(E, shapes, cam, cps, wv):
 
 
 def _mapmiss(r, t):
-    """I-227: 빠진 부품은 색 지도에 점 하나로만 보임 → 이름을 지도 아래에 적는다."""
+    """빠진 부품은 색 지도에 점 하나로만 보임 → 이름을 지도 아래에 적는다."""
     n = sorted({str(v.get('part') or '') for v in (r.get('collapsed_parts') or {}).values() if v.get('kind') == '사라짐'} - {''})
     return f"<p class=s><b>{html.escape(t['mapmiss'].format(n=', '.join(n[:5]) + (' …' if len(n) > 5 else '')))}</b></p>" if n else ''
 
@@ -582,7 +582,7 @@ def scenes(r, k=3, size=320):
                 sc_ = abs(float(n @ c_)) + (0.2 if ci == 0 else 0)
                 if best is None or sc_ > best[0]: best = (sc_, c_)
         d = best[1] if best else cands[0] / np.linalg.norm(cands[0])
-        up = np.array([0, 1.0, 0]) if abs(d[1]) < 0.9 else np.array([0, 0, 1.0]); x = np.cross(up, d); x /= np.linalg.norm(x); y = np.cross(d, x)   # 0.2.1 I-211: y was missing since 0.1.0, so problem-scene pictures never rendered                                                                            
+        up = np.array([0, 1.0, 0]) if abs(d[1]) < 0.9 else np.array([0, 0, 1.0]); x = np.cross(up, d); x /= np.linalg.norm(x); y = np.cross(d, x)   # 0.2.1 y was missing since 0.1.0, so problem-scene pictures never rendered                                                                            
         g = (np.arange(size) + .5) / size * 2 - 1; gx, gy = np.meshgrid(g * w, -g * w)
         O = p + d * 3 * w + gx[..., None] * x + gy[..., None] * y; O2 = O.reshape(-1, 3)
         rays = o3d.core.Tensor(np.concatenate([O2, np.broadcast_to(-d, O2.shape)], -1).astype(np.float32))
@@ -753,7 +753,7 @@ VS_T = {'en': {'합격': 'pass', '검토': 'review', '불합격': 'fail'}, 'ko':
 
 
 def judge_text(r, lg):
-    """0.2 (B, 대표님 12/16): --judge-by-tol 결과 칸(켰을 때만)."""
+    """--judge-by-tol 결과 칸(켰을 때만)."""
     j = r.get('judge'); tl = r.get('tolerance') or {}
     if not j: return None
     T = JUDGE_T.get(lg, JUDGE_T['en'])
@@ -835,7 +835,7 @@ def _page(r, lg, hm, work, no, scn=(), sample_id=None, setting=None):
                     for c, v in r['collapsed_parts'].items())
     shapes = r['_imgs'].get('shape', [])
     if shapes:
-        sv = m['6_shape_visual']; order = sorted(range(len(shapes)), key=lambda i: (-int((np.abs(shapes[i][0].astype(int) - shapes[i][1].astype(int)).max(2) > 12).sum()), -int((shapes[i][0].min(2) < 240).sum())))   # 0.2.1 I-211: view where the change shows most, then the biggest (view 0 was a tall arm seen from the top)
+        sv = m['6_shape_visual']; order = sorted(range(len(shapes)), key=lambda i: (-int((np.abs(shapes[i][0].astype(int) - shapes[i][1].astype(int)).max(2) > 12).sum()), -int((shapes[i][0].min(2) < 240).sum())))   # 0.2.1 view where the change shows most, then the biggest (view 0 was a tall arm seen from the top)
         pick = order[:2] + ([sv['worst_view']] if sv['worst_view'] not in order[:2] else [])
         hv = hero_view(r) or {}; bi = hv.get('i', pick[0])                                                            
         if bi != pick[0]: pick = list(dict.fromkeys([bi, sv['worst_view']] + order[:2]))[:3]

@@ -40,9 +40,9 @@ def _from_usd(path, tmpdir):
     cache = UsdGeom.XformCache()
     Vs, Fs, cols, off, parts = [], [], [], 0, 0
     Ns, has_n = [], True   # 0.2.3: USD 법선을 읽는다(전엔 안 읽어 USD 결과마다 NORMALS_LOST 오경보)
-    Nc, any_fv = [], False   # RND-OM-1: 삼각형 모서리마다의 법선(faceVarying) — 꼭짓점 하나로 평균 내면 각진 상자 음영이 45°쯤 기운 것으로 읽힘
+    Nc, any_fv = [], False   # 삼각형 모서리마다의 법선(faceVarying) — 꼭짓점 하나로 평균 내면 각진 상자 음영이 45°쯤 기운 것으로 읽힘
     has_c = False
-    uniq = {}; PN, PI = [], []   # I-257: 부품 이름(메시, 윗단)과 면마다의 부품 번호 — 부품끼리 재기에만 씀(점수·구조 비교에는 안 씀)
+    uniq = {}; PN, PI = [], []   # 부품 이름(메시, 윗단)과 면마다의 부품 번호 — 부품끼리 재기에만 씀(점수·구조 비교에는 안 씀)
     split = {}; total = 0; mats = usd_color.Colors(path); CC, any_cc = [], False   # displayColor per triangle corner (faceVarying, or one color per polygon)
     for p, M, is_placed in placed.usd_meshes(st, cache):
         m = UsdGeom.Mesh(p)
@@ -132,8 +132,8 @@ def _ifc_to_glb(path, out):
                 try: g = ifcopenshell.geom.create_shape(st, el).geometry   # the iterator can give a wrong shape when two parts share the arcs of their sections; read alone it is right
                 except RuntimeError: pass
             V = np.asarray(g.verts, float).reshape(-1, 3); F = np.asarray(g.faces, int).reshape(-1, 3)
-            V = V[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])   # I-217: IFC 는 Z 위 → 다른 형식(GLB·USD Y 위로 맞춤)과 같은 Y 위로(빠진 축 바꿈으로 IFC↔USD 거짓 불합격)
-            if len(F) and sh.type not in ('IfcSpace', 'IfcOpeningElement'):   # I-217: 방 부피·구멍 자리는 실제 형상이 아님(변환기도 숨김)
+            V = V[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])   # IFC 는 Z 위 → 다른 형식(GLB·USD Y 위로 맞춤)과 같은 Y 위로(빠진 축 바꿈으로 IFC↔USD 거짓 불합격)
+            if len(F) and sh.type not in ('IfcSpace', 'IfcOpeningElement'):   # 방 부피·구멍 자리는 실제 형상이 아님(변환기도 숨김)
                 nm = (el.Name or el.is_a()) if el else sh.type
                 sc.add_geometry(trimesh.Trimesh(V, F, process=False), node_name=f'{nm}#{sh.guid}', geom_name=sh.guid)
             if not it.next(): break
@@ -273,7 +273,7 @@ def load(path, tmpdir=None):
         m.VC, m.UV, m.FP, m.TEX, m.FAC = (_from_usd.last_colors if hc else np.full((len(V), 3), 0.7)), np.zeros((len(V), 2)), np.zeros(len(F), int), [None], [np.ones(3)]
         _N = getattr(_from_usd, 'last_normals', None)   # 0.2.3: USD 법선(없으면 예전처럼 '없음')
         m.VN = _N if _N is not None else np.zeros((len(V), 3)); m.HVN = np.array([_N is not None], bool)
-        m.VNF = getattr(_from_usd, 'last_corner_normals', None)   # RND-OM-1
+        m.VNF = getattr(_from_usd, 'last_corner_normals', None)
         m.PN, m.PI = _from_usd.last_parts
         m.mat, m.mat_unread = _from_usd.last_mat, _from_usd.last_unread; m.has_texture = m.mat is not None
         m.mat_plain, m.VCF = _from_usd.last_plain, _from_usd.last_corner_colors

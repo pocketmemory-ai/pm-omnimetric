@@ -117,8 +117,8 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     A.V = A.V - origin; B.V = B.V - origin
     Fa, Fwa, inva, oka = G.clean(A.V, A.F); Fb, Fwb, invb, okb = G.clean(B.V, B.F)
     A.FP_clean, B.FP_clean = A.FP[oka], B.FP[okb]
-    for M_, ok_ in ((A, oka), (B, okb)): M_.PI_clean = None if getattr(M_, 'PI', None) is None else M_.PI[ok_]   # I-257
-    for M_, ok_ in ((A, oka), (B, okb)): M_.VNF_clean = None if getattr(M_, 'VNF', None) is None else M_.VNF[ok_]   # RND-OM-1
+    for M_, ok_ in ((A, oka), (B, okb)): M_.PI_clean = None if getattr(M_, 'PI', None) is None else M_.PI[ok_]
+    for M_, ok_ in ((A, oka), (B, okb)): M_.VNF_clean = None if getattr(M_, 'VNF', None) is None else M_.VNF[ok_]
     for M_, ok_ in ((A, oka), (B, okb)):
         if getattr(M_, 'mat', None) is not None: M_.mat_clean = L.usd_color.take(M_.mat, ok_)
         if getattr(M_, 'VCF', None) is not None: M_.VCF_clean = M_.VCF[ok_]
@@ -214,7 +214,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         pk_s = pdg[0][fia]; use_ = named_[pk_s] & (pdg[1][pk_s] > 0)
         if use_.any(): Lc = np.where(use_, pdg[1][pk_s], Lc); part_basis = 'named_parts' if use_.all() else 'named_parts+components'
     La = np.clip(Lc, 0.01 * diag, diag); Lb_ = La[nn]
-    # RND-OM-2: 결과 표본은 '자기 부품'의 원본 크기로 나눔. 가장 가까운 원본 표본의 부품을 쓰면 큰 부품의 차이를 옆에 붙은
+    # 결과 표본은 '자기 부품'의 원본 크기로 나눔. 가장 가까운 원본 표본의 부품을 쓰면 큰 부품의 차이를 옆에 붙은
     #   작은 부품 크기로 나눠 부풀렸음(배관 0.6%→3.4%, AGV 0.3%→1.05%). ① 이름 부품은 같은 이름의 원본 크기 ② 그 밖은 결과 덩어리의
     #   표본 과반이 가장 가까운 원본 부품의 크기. 크기가 2배 넘게 달라진 부품·과반이 없는 덩어리는 예전 방식. 원본 쪽(ea)은 그대로.
     if part_basis != 'named_parts':
@@ -745,7 +745,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     except Exception as e:
         notes.append(f'관통 구멍 비교 실패: {type(e).__name__}')
     progress.stage('measuring part against part')
-    byp = None   # I-257: 같은 부품끼리 잰 최대 거리(옆 부품 면이 끼어들지 않음). 점수에는 안 씀, 허용 오차 판정에는 큰 쪽을 씀
+    byp = None   # 같은 부품끼리 잰 최대 거리(옆 부품 면이 끼어들지 않음). 점수에는 안 씀, 허용 오차 판정에는 큰 쪽을 씀
     if not gross:
         try:
             from . import partdist as PD
@@ -793,7 +793,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         sa_ = set(na_); nb2 = {(_re.sub(r'_[0-9A-Za-z]{6}$', '', x) if _re.sub(r'_[0-9A-Za-z]{6}$', '', x) in sa_ else x) for x in nb_}                             
         kept = round(100 * len(sa_ & nb2) / max(len(sa_), 1), 1)
     if kept is not None and getattr(A, 'parts', 0) == 1 and getattr(B, 'parts', 0) == 1 and str(orig).lower().endswith('.obj') and str(opt).lower().endswith('.obj'):
-        # I-216: 재질 없는 OBJ 는 trimesh 가 한 덩어리로 읽어 첫 이름만 남음 → 이름 유지 0% 오보. 파일 안 o/g 이름으로 셈(구조 칸과 같은 읽기)
+        # 재질 없는 OBJ 는 trimesh 가 한 덩어리로 읽어 첫 이름만 남음 → 이름 유지 0% 오보. 파일 안 o/g 이름으로 셈(구조 칸과 같은 읽기)
         try:
             oa_ = {n['name'] for n in ST._from_obj(orig) if n['name']}; ob_ = {n['name'] for n in ST._from_obj(opt) if n['name']}
             if len(oa_) > 1: kept = round(100 * len(oa_ & ob_) / len(oa_), 1)
@@ -851,7 +851,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                                                                                                               
     if info and st_cmp and st_cmp.get('parts_raw'):
         ma_, mb_ = st_cmp['parts_raw']; nda_, ndb_ = st_cmp.get('nodes') or [None, None]
-        pc_ = st_cmp.get('parts') or [None, None]   # I-217: 부품 주인 기준 수(조각은 부모 하나)가 기준 안이면 메시만 재질별로 나뉜 것(IFC→USD) → 묶음은 살아 있음
+        pc_ = st_cmp.get('parts') or [None, None]   # 부품 주인 기준 수(조각은 부모 하나)가 기준 안이면 메시만 재질별로 나뉜 것(IFC→USD) → 묶음은 살아 있음
         grp_ok_ = bool(pc_[0] and pc_[1] and pc_[0] / PART_SPLIT_RATIO <= pc_[1] <= pc_[0] * PART_SPLIT_RATIO)
         if ma_ and mb_ and not grp_ok_ and (mb_ > PART_SPLIT_RATIO * ma_ or mb_ < ma_ / PART_SPLIT_RATIO):
             sp_ = mb_ > ma_; nd_ = '' if nda_ is None else f' · 노드 {nda_:,} → {ndb_:,}개'
@@ -942,7 +942,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     warn_f = any(f['level'] == '주의' for f in flags)
     verdict = '불합격' if (crit_f or fid < 75) else ('검토' if (fid < 90 or warn_f) else '합격')
     jdg = None
-    if judge == 'tolerance':   # 0.2 B (대표님 12/16): 켰을 때만 — 치명 없음 + 모든 점이 허용 오차 안(경계 아님)이면 '합격(허용 오차 기준)'
+    if judge == 'tolerance':   # 켰을 때만 — 치명 없음 + 모든 점이 허용 오차 안(경계 아님)이면 '합격(허용 오차 기준)'
         why = ('no_tolerance' if not tolr else 'no_unit' if tolr.get('verdict') is None else 'outside' if tolr['verdict'] != '합격'
                else 'border' if tolr.get('border') else 'critical' if crit_f else None)
         jdg = dict(asked='tolerance', applied=why is None, reason=why, verdict_by_score=verdict)

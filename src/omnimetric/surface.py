@@ -101,7 +101,7 @@ def tolerance(dab, dba, unit_m, tol_mm, clear=None, max_abs=None, ub_abs=None):
 
 
 def same_side(B, Fb, SB, P, Na, d, nab, pid, by, diag):
-    """RND-OM-1: 맞붙은 벽처럼 같은 자리에 반대 방향 면이 둘 있으면 최근접이 반대쪽 면을 고를 수 있음(같은 파일끼리도 180°) → 같은 거리에 같은 방향 면이 있으면 그 면으로."""
+    """맞붙은 벽처럼 같은 자리에 반대 방향 면이 둘 있으면 최근접이 반대쪽 면을 고를 수 있음(같은 파일끼리도 180°) → 같은 거리에 같은 방향 면이 있으면 그 면으로."""
     from . import geom as G
     opp = np.where(np.einsum('ij,ij->i', Na, nab) < 0)[0]
     if not len(opp): return pid, by, Na, nab
@@ -122,8 +122,8 @@ def shading_normals(A, B, Fa, Fb, fia, bya, pidb, byab, Na, nab, w, deg=30.0):
     ha, hb = getattr(A, 'HVN', None), getattr(B, 'HVN', None)
     if ha is None or not ha.any(): return None
     if hb is None or not hb.any():
-        try:   # I-218: 원본 법선이 면마다 각진 법선(면 법선과 0.5° 안)이면 빠져도 뷰어가 같은 음영으로 그림
-            F_ = np.asarray(A.F); T_ = getattr(A, 'VNF', None); T_ = np.asarray(A.VN, float)[F_] if T_ is None else T_   # RND-OM-1: 모서리마다 법선이 있으면 그것으로
+        try:   # 원본 법선이 면마다 각진 법선(면 법선과 0.5° 안)이면 빠져도 뷰어가 같은 음영으로 그림
+            F_ = np.asarray(A.F); T_ = getattr(A, 'VNF', None); T_ = np.asarray(A.VN, float)[F_] if T_ is None else T_   # 모서리마다 법선이 있으면 그것으로
             T_ = T_ / np.maximum(np.linalg.norm(T_, axis=2, keepdims=True), 1e-30)
             ok = ha[np.asarray(A.FP)] & (np.abs(T_[:, 0]).sum(1) > 0); c_ = np.cos(np.radians(0.5))   # 면의 세 꼭짓점 법선이 같으면 각진 법선
             same = (np.einsum('ij,ij->i', T_[:, 0], T_[:, 1]) > c_) & (np.einsum('ij,ij->i', T_[:, 0], T_[:, 2]) > c_)
@@ -132,7 +132,7 @@ def shading_normals(A, B, Fa, Fb, fia, bya, pidb, byab, Na, nab, w, deg=30.0):
         except Exception: pass
         return dict(lost=True, bad_pct=None)
     pa, pb = A.FP_clean[fia], B.FP_clean[pidb]
-    def _vn(M, F, fi, by):   # RND-OM-1: 모서리마다 법선이 있으면 그것으로
+    def _vn(M, F, fi, by):   # 모서리마다 법선이 있으면 그것으로
         c = getattr(M, 'VNF_clean', None)
         return _interp(M.VN, F, fi, by) if c is None else (c[fi] * by[:, :, None]).sum(1)
     na = _vn(A, Fa, fia, bya); nb = _vn(B, Fb, pidb, byab)

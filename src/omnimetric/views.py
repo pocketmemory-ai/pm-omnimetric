@@ -337,7 +337,7 @@ def part_rows(r):
         out.append(dict(id=int(c), name=str(v.get('part') or f'#{int(c)}'), mm=round(1000 * float(d[sel].max()) * um, 3),
                         pct=None if Lp is None else round(100 * float((d[sel] / Lp[sel]).max()), 3), n=int(sel.sum()), st=st,
                         kind=v.get('kind'), center=v.get('center'), worst=worst is not None and int(c) == int(worst)))
-    out.sort(key=lambda p: (p['kind'] != '사라짐', -p['mm'], p['id']))   # I-227: 빠진 부품은 거리 0 → 맨 위로
+    out.sort(key=lambda p: (p['kind'] != '사라짐', -p['mm'], p['id']))   # 빠진 부품은 거리 0 → 맨 위로
     return out
 
 
@@ -520,7 +520,7 @@ def apply(t, r, lg, sample_id=None, setting=None, unset='—', jw=None):
         else: d8 = L8['mix'].format(n=len(jids), c=' · '.join(f"{w} {len(v)} ({sep.join(v)})" for w, v in cnt.items()))
         if r.get('verdict') in ('검토', '불합격') and all(j in ('pass', 'pass_') for k, j in jr if j != 'ref'):
             d8 += L8['by_flags'].format(v={'ko': r['verdict'], 'en': {'검토': 'Review', '불합격': 'Fail'}[r['verdict']], 'ja': {'검토': '要確認', '불합격': '不合格'}[r['verdict']]}[lg])
-        elif r.get('verdict') == '합격' and any(j == 'warn' for k, j in jr):   # I-224: 큰 글씨 '합격·주의 없음'과 근거 줄 '검토 1'이 엇갈려 보이던 것
+        elif r.get('verdict') == '합격' and any(j == 'warn' for k, j in jr):   # 큰 글씨 '합격·주의 없음'과 근거 줄 '검토 1'이 엇갈려 보이던 것
             d8 += L8['by_info'].format(ids=sep.join(k for k, j in jr if j == 'warn'))
         basis = L8['basis'].format(d=d8) + (L8['refs'].format(ids=sep.join(rids_ref)) if rids_ref else '')
         t = t.replace("<p class=hero-limit>", f"<p class=hero-basis>{X0}{e(basis)}{X1_}</p><p class=hero-limit>", 1)

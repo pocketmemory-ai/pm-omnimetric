@@ -1,4 +1,4 @@
-"""Largest distance measured part against the same part (I-257).
+"""Largest distance measured part against the same part.
 
 The whole-model maximum takes the nearest surface of the whole result. In an assembly that surface can belong to a neighbour
 (a bolt inside a hole), so the distance comes out smaller than the real change of the part.

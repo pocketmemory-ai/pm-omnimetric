@@ -1,4 +1,4 @@
-"""A bolt inside a hole must not hide a change of the hole (I-257).
+"""A bolt inside a hole must not hide a change of the hole.
 Hole 23 -> 19 mm with a 20 mm bolt in it: the hole wall moved 2.0 mm, but the nearest surface of the whole model is the bolt (1.5 mm).
 Usage: python tests/check_by_part.py   (exit 1 on failure)"""
 import os, sys, tempfile

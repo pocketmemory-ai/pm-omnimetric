@@ -194,7 +194,7 @@ def edge_samples(Vpos, sharp, step):
 
 
 def comp_diag(V, F, Fw):
-    """RND-OM-2: 용접 기준 연결 덩어리 — (면마다 덩어리 번호, 덩어리마다 상자 대각선). importance()의 부품 크기와 같은 방법."""
+    """용접 기준 연결 덩어리 — (면마다 덩어리 번호, 덩어리마다 상자 대각선). importance()의 부품 크기와 같은 방법."""
     import scipy.sparse as sp, scipy.sparse.csgraph as cg
     nv = int(Fw.max()) + 1
     g = sp.coo_matrix((np.ones(len(Fw) * 2), (np.r_[Fw[:, 0], Fw[:, 1]], np.r_[Fw[:, 1], Fw[:, 2]])), shape=(nv, nv))

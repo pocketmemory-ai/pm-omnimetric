@@ -206,7 +206,7 @@ def _tolerance(rep):
            "within_pct": t.get("within_pct"), "all_within": ok}
     bp = rep.get("by_part") or {}
     if bp.get("part") and bp.get("agree") and (bp.get("larger") or bp["max"] >= 0.99 * bp["whole"]):
-        out["part"] = bp["part"]   # I-256: which part has the largest distance
+        out["part"] = bp["part"]   # which part has the largest distance
     asked = (rep.get("judge") or {}).get("asked") == "tolerance"
     if asked and not (rep.get("judge") or {}).get("applied"):
         out["note"] = _judge_note(rep)
