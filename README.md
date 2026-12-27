@@ -188,7 +188,7 @@ When the whole model is scaled, moved, mirrored or rotated, almost every other c
 | `simulation` | physics or robot simulation (parts and volume matter more) |
 | `visual` | rendering (surface look matters more) |
 
-`--tol-mm 0.5` adds your own tolerance line to the report. `--norender` skips the 3D pictures and is faster; the report ID then differs from a run with pictures.
+`--tol-mm 0.5` adds your own tolerance line to the report. `--norender` skips the 3D pictures and is faster; the report ID then differs from a run with pictures. A model that points to files outside its own folder is not read; `--allow-outside` reads them too (only for files you trust).
 
 **What decides the verdict.**
 - By default the verdict is automatic: the score and the flags for the preset you pick decide it.

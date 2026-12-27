@@ -123,6 +123,7 @@ ERR_EN = [  # 공개판 화면 출력용 오류 문장 영어표(엔진 오류 2
  (r'^계산 중 입력 메시가 바뀜\(내부 오류\) — 다시 실행해 주세요$', 'The input mesh changed during the calculation (internal error) - please run again'),
  (r'^pm_constants\.json 없음.*$', 'pm_constants.json not found - set PM_CONSTANTS or reinstall the package'),
  (r'^--lang 은 ko,en,ja 중에서: (.*)$', r'--lang must be ko, en or ja: \1'),
+ (r'^(.*) 이\(가\) 자기 폴더 밖의 파일을 가리켜서 읽지 않음: (.*) — 필요한 파일을.*$', r'\1 points to files outside its own folder, so it was not read: \2. Put the files it needs in the same folder, or run again with --allow-outside if you trust the file'),
  (r'^인자 오류\(종료 코드 (\d+)\)$', r'Argument error (exit code \1)'),
 ]
 
@@ -230,6 +231,7 @@ def main(argv=None):
         _pkg = 'source'
     ap.add_argument('--version', action='version', version=f'pm-omnimetric {_pkg} (engine {core.VERSION})')
     ap.add_argument('--judge-by-tol', action='store_true', help='pass when nothing critical is found and every point is within --tol-mm, even if the score is low (for intended changes). The report then says "Pass (by your tolerance)". Needs --tol-mm')
+    ap.add_argument('--allow-outside', action='store_true', help='also read files outside the folder of each input file when the model points to them (only for files you trust; same as OMNIMETRIC_ALLOW_OUTSIDE=1)')
     ap.add_argument('--fail-on', choices=['fail', 'review'], help='for scripts/CI: exit with code 1 when the verdict is fail (or review-or-worse with "review"); errors still exit with 2')
     ap.add_argument('--lang', default='en', help='report language(s), comma separated: ko -> report.html, en -> report_en.html, ja -> report_ja.html')
     for _x in ap._actions:
@@ -244,6 +246,7 @@ def main(argv=None):
         bad = [x for x in langs if x not in ('ko', 'en', 'ja')]
         if bad or not langs: raise ValueError(f'--lang 은 ko,en,ja 중에서: {a.lang}')
         if a.judge_by_tol and a.tol_mm is None: raise ValueError('--judge-by-tol needs --tol-mm (your tolerance in mm)')
+        if a.allow_outside: os.environ['OMNIMETRIC_ALLOW_OUTSIDE'] = '1'
         stage = 'evaluate'
         r = core.evaluate(a.orig, a.opt, a.preset, render=not a.norender, align=a.align, tol_mm=a.tol_mm, total_kg=a.total_kg, unit=a.unit, judge='tolerance' if a.judge_by_tol else 'score')
         if a.out:

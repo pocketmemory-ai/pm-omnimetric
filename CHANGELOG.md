@@ -2,6 +2,10 @@
 
 Package version (pip) · engine version (shown in every report). Newest first.
 
+## Unreleased
+
+- **Files outside the folder of a model are not read.** A USD, glTF, OBJ, DAE or STEP file can point to other files. When it points to a file outside its own folder (or on a network share), the check now stops with exit code 2 and names that file, instead of reading it. Files next to the model and in its subfolders work as before. For FBX read with the FBX SDK, pictures outside the folder are skipped. If a project you trust keeps its files in another folder, add `--allow-outside` or set `OMNIMETRIC_ALLOW_OUTSIDE=1` (for `gate`, `batch` and the MCP server).
+
 ## 0.2.6 — missing parts and BIM properties are named (2026-12-24) · engine 2.9.9-rd34
 
 The six bundled example cases give the same verdicts as in 0.2.5. Results can change for IFC originals and for results that lost hidden parts.

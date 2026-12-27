@@ -12,6 +12,7 @@
 import os
 import numpy as np
 import trimesh
+from . import folder
 
 try:
     import fbx
@@ -135,7 +136,7 @@ def _material(node, mid, base_dir):
             for ti in range(pr.GetSrcObjectCount(crit)):
                 t = pr.GetSrcObject(crit, ti); rel = t.GetRelativeFileName(); ab = t.GetFileName()
                 for c in (ab, os.path.join(base_dir, rel) if rel else '', os.path.join(base_dir, os.path.basename(ab or rel or ''))):
-                    if c and os.path.isfile(c):
+                    if c and os.path.isfile(c) and (folder.allowed() or not folder.is_outside(c, os.path.join(base_dir, 'x'))):
                         from PIL import Image
                         img = Image.open(c).convert('RGBA'); break
                 if img is not None: break

@@ -4,6 +4,7 @@ FBX는 FBX SDK(fbx 모듈)로 바로 읽음(fbx_sdk.py) — 없으면 FBX2glTF �
 import os, sys, subprocess, tempfile, hashlib, json
 from dataclasses import dataclass, field
 import numpy as np, trimesh
+from . import folder
 
                                                                        
 CAD_PY = os.environ.get('OM2_CAD_PY') or sys.executable
@@ -34,7 +35,8 @@ def _sha1(p):
 
 def _from_usd(path, tmpdir):
     from pxr import Usd, UsdGeom
-    st = Usd.Stage.Open(path)
+    held = folder.usd_layers(path)
+    st = Usd.Stage.Open(path); folder.usd_used(st, path); del held
     cache = UsdGeom.XformCache()
     Vs, Fs, cols, off, parts = [], [], [], 0, 0
     Ns, has_n = [], True   # 0.2.3: USD 법선을 읽는다(전엔 안 읽어 USD 결과마다 NORMALS_LOST 오경보)
@@ -137,8 +139,11 @@ def load_scene(p):
     def _seq(length=12):
         n[0] += 1; return f'{n[0]:0{length}x}'[-length:]
     _tu.unique_id = _seq
-    try: return trimesh.load(p, force='scene', process=False)
+    res = folder.resolver(p)
+    try: sc = trimesh.load(p, force='scene', process=False, resolver=res)
     finally: _tu.unique_id = orig
+    if res.out: folder.refuse(sorted(set(res.out)), p)
+    return sc
 
 
 def _chain(sc, node):
@@ -195,6 +200,7 @@ def load(path, tmpdir=None):
     if os.path.getsize(path) == 0: raise ValueError('빈 파일(0바이트)')
     src = path; struct_src = path; ext_in = ext
     if ext in CAD_EXT:
+        folder.step(path)
         if not os.path.exists(CAD_PY): raise RuntimeError('CAD(STEP·IGES)를 읽는 변환기가 없음(GLB로 바꿔 넣어 주세요)')
                                                   
                                                                                          
@@ -268,6 +274,7 @@ def load(path, tmpdir=None):
             raise ValueError(f'GLB 파일이 깨졌거나 잘림 — 다시 내보내 주세요(ValueError)') from None
         except Exception as e:                                
             raise ValueError(f'GLB 파일이 깨졌거나 잘림 — 다시 내보내 주세요({type(e).__name__})') from None
+        folder.gltf(js, path)
         req = set(js.get('extensionsRequired', []))
         comp = req & {'KHR_draco_mesh_compression', 'EXT_meshopt_compression', 'KHR_meshopt_compression'}
         if comp:
@@ -288,7 +295,12 @@ def load(path, tmpdir=None):
                 src = out; struct_src = out; notes.append('정규화 양자화 GLB → 좌표를 풀어(dequantize) 측정')
             else:
                 notes.append('양자화 GLB(KHR_mesh_quantization) — 좌표 복원 후 측정')
+    if ext == '.gltf':
+        try: js = json.load(open(src, encoding='utf-8'))
+        except ValueError: js = {}   # the reader below says what is wrong with it
+        folder.gltf(js, path)
     try: sc = load_scene(src)
+    except folder.Outside: raise
     except Exception as e:
         raise ValueError(f'{os.path.splitext(path)[1][1:].upper()} 파일을 읽지 못함 — 깨졌거나 형식이 맞지 않음({type(e).__name__}: {str(e)[:80]})') from None
     Vs, Fs, off, parts, has_c, has_t = [], [], 0, 0, False, False
