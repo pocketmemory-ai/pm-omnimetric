@@ -124,14 +124,17 @@ def _ifc_to_glb(path, out):
     """IFC → GLB: 요소(벽·문·배관 …)마다 메시 하나, 이름 = 요소 이름(없으면 종류). 세계 좌표."""
     import ifcopenshell, ifcopenshell.geom
     f = ifcopenshell.open(path); st = ifcopenshell.geom.settings(); st.set('use-world-coords', True)
-    sc = trimesh.Scene(); it = ifcopenshell.geom.iterator(st, f)
+    sc = trimesh.Scene(); it = ifcopenshell.geom.iterator(st, f); arcs = bool(f.by_type('IfcCompositeCurve'))
     if it.initialize():
         while True:
-            sh = it.get(); g = sh.geometry
+            sh = it.get(); g = sh.geometry; el = f.by_id(sh.id)
+            if arcs and getattr(el, 'Representation', None) and any(x.is_a('IfcCompositeCurve') for x in f.traverse(el.Representation)):
+                try: g = ifcopenshell.geom.create_shape(st, el).geometry   # the iterator can give a wrong shape when two parts share the arcs of their sections; read alone it is right
+                except RuntimeError: pass
             V = np.asarray(g.verts, float).reshape(-1, 3); F = np.asarray(g.faces, int).reshape(-1, 3)
             V = V[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])   # I-217: IFC 는 Z 위 → 다른 형식(GLB·USD Y 위로 맞춤)과 같은 Y 위로(빠진 축 바꿈으로 IFC↔USD 거짓 불합격)
             if len(F) and sh.type not in ('IfcSpace', 'IfcOpeningElement'):   # I-217: 방 부피·구멍 자리는 실제 형상이 아님(변환기도 숨김)
-                el = f.by_id(sh.id); nm = (el.Name or el.is_a()) if el else sh.type
+                nm = (el.Name or el.is_a()) if el else sh.type
                 sc.add_geometry(trimesh.Trimesh(V, F, process=False), node_name=f'{nm}#{sh.guid}', geom_name=sh.guid)
             if not it.next(): break
     if not sc.geometry: raise ValueError('IFC에 형상이 없음')
