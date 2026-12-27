@@ -49,5 +49,7 @@ jobs:
         run: python tests/check_more_faces.py
       - name: Wording of the largest-error note
         run: python tests/check_max_note.py
+      - name: displayColor of USD files
+        run: python tests/check_usd_display_color.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

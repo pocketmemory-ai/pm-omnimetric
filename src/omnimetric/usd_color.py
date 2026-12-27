@@ -90,9 +90,9 @@ class Colors:
             uv[m] = c if move is None else (c * move[0]) @ move[1] + move[2]
         self.g.append(g); self.uv.append(uv)
 
-    def result(self):
-        """dict(g=group per triangle, uv=UV per triangle corner, groups) or None."""
-        if self.unread or self.broken or not any(x and x[0] is not None for x in self.groups): return None
+    def result(self, plain=False):
+        """dict(g=group per triangle, uv=UV per triangle corner, groups) or None. plain: also when no material has a picture."""
+        if self.unread or self.broken or not any(x and (plain or x[0] is not None) for x in self.groups): return None
         return dict(g=np.concatenate(self.g), uv=np.concatenate([np.zeros((len(g), 3, 2)) if u is None else u for g, u in zip(self.g, self.uv)]), groups=self.groups)
 
 

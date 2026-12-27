@@ -78,7 +78,7 @@ def evaluate(orig, opt, preset='general', n=200000, render=True, weights=None, a
 
 def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_kg, tmp, unit=None, judge='score'):
     t0 = time.time(); flags, notes = [], []
-    A, B = L.load(orig, os.path.join(tmp, 'a')), L.load(opt, os.path.join(tmp, 'b'))                                   
+    A, B = L.load(orig, os.path.join(tmp, 'a')), L.load(opt, os.path.join(tmp, 'b')); L.material_first(A, B)                                   
     notes += [f'원본: {n_}' for n_ in A.notes] + [f'결과: {n_}' for n_ in B.notes]
     if unit:                                                            
         um_ = {'mm': 0.001, 'cm': 0.01, 'm': 1.0, 'in': 0.0254}[unit]
@@ -121,6 +121,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     for M_, ok_ in ((A, oka), (B, okb)): M_.VNF_clean = None if getattr(M_, 'VNF', None) is None else M_.VNF[ok_]   # RND-OM-1
     for M_, ok_ in ((A, oka), (B, okb)):
         if getattr(M_, 'mat', None) is not None: M_.mat_clean = L.usd_color.take(M_.mat, ok_)
+        if getattr(M_, 'VCF', None) is not None: M_.VCF_clean = M_.VCF[ok_]
     if len(Fa) == 0 or len(Fb) == 0: raise ValueError('유효한 면이 없음')
     lo, hi = A.V.min(0), A.V.max(0); diag = float(np.linalg.norm(hi - lo))
     dB = float(np.linalg.norm(B.V.max(0) - B.V.min(0)))
@@ -900,7 +901,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         dE = _deltaE(ca, cb)
         tv = dict(score=_s(_wmean(dE, wv), 10.0), mean_deltaE=_wmean(dE, wv), p95_deltaE=float(np.quantile(dE, .95)),
                   pct_over_JND=100 * float((dE > 5).mean()), method='표면 색 직접 대조(Lab ΔE, 렌더러 영향 없음)')
-        if not (B.has_texture or B.has_color): flags.append(dict(level='주의', code='TEX_LOST', msg='원본엔 색·텍스처가 있는데 결과엔 없음'))
+        if not (B.has_texture or B.has_color or getattr(B, 'all_colored', False)): flags.append(dict(level='주의', code='TEX_LOST', msg='원본엔 색·텍스처가 있는데 결과엔 없음'))
     else: notes.append('원본에 색·텍스처가 없음 → 텍스처 점수 해당 없음(가중치 재분배)')
     if [_h(A.V), _h(Fa), _h(B.V), _h(Fb)] != ichk:                                            
         raise RuntimeError('계산 중 입력 메시가 바뀜(내부 오류) — 다시 실행해 주세요')

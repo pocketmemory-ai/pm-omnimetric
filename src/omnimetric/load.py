@@ -43,7 +43,7 @@ def _from_usd(path, tmpdir):
     Nc, any_fv = [], False   # RND-OM-1: 삼각형 모서리마다의 법선(faceVarying) — 꼭짓점 하나로 평균 내면 각진 상자 음영이 45°쯤 기운 것으로 읽힘
     has_c = False
     uniq = {}; PN, PI = [], []   # I-257: 부품 이름(메시, 윗단)과 면마다의 부품 번호 — 부품끼리 재기에만 씀(점수·구조 비교에는 안 씀)
-    split = {}; total = 0; mats = usd_color.Colors(path)
+    split = {}; total = 0; mats = usd_color.Colors(path); CC, any_cc = [], False   # displayColor per triangle corner (faceVarying, or one color per polygon)
     for p, M, is_placed in placed.usd_meshes(st, cache):
         m = UsdGeom.Mesh(p)
         pts = m.GetPointsAttr().Get(); cnt = m.GetFaceVertexCountsAttr().Get(); idx = m.GetFaceVertexIndicesAttr().Get()
@@ -87,13 +87,20 @@ def _from_usd(path, tmpdir):
                 else:
                     fv = fv @ M[:3, :3]; ln = np.linalg.norm(fv, axis=2, keepdims=True); fv = np.divide(fv, ln, out=np.zeros_like(fv), where=ln > 0)
                 Nc.append(fv)
-        dc = UsdGeom.PrimvarsAPI(p).GetPrimvar('displayColor')
+        dc = UsdGeom.PrimvarsAPI(p).GetPrimvar('displayColor'); cc = None
         c = dc.Get() if dc and dc.HasValue() else None
+        if c is not None and dc.IsIndexed(): c = dc.ComputeFlattened() or c
         if c is not None and len(c): has_c = True
         if c is not None and len(c) == len(pts) and dc.GetInterpolation() in ('vertex', 'varying'):
             cols.append(np.asarray(c, np.float64))                             
+        elif c is not None and dc.GetInterpolation() in ('faceVarying', 'uniform') and len(c) == (len(idx) if dc.GetInterpolation() == 'faceVarying' else len(cnt)) and len(c) > 1:
+            c = np.asarray(c, np.float64)
+            if dc.GetInterpolation() == 'uniform': c = np.repeat(c, cnt, axis=0)
+            q = np.zeros((len(pts), 3)); np.add.at(q, idx, c); cols.append(q / np.maximum(np.bincount(idx, minlength=len(pts)), 1)[:, None])   # the mean at a point, for the pictures
+            cc = c[cor].astype(np.float32); any_cc = True
         else:
             cols.append(np.tile(np.asarray(c[0] if c is not None and len(c) else (0.7, 0.7, 0.7)), (len(pts), 1)))
+        CC.append(cc if cc is not None else (tris, len(cols) - 1))
     up = UsdGeom.GetStageUpAxis(st); mpu = UsdGeom.GetStageMetersPerUnit(st)
     V = np.vstack(Vs); F = np.vstack(Fs); C = np.vstack(cols)
     N = np.vstack(Ns) if has_n and Ns else None
@@ -105,7 +112,9 @@ def _from_usd(path, tmpdir):
     out = os.path.join(tmpdir, os.path.basename(path) + '.glb'); mat = _from_usd.last_mat = mats.result(); _from_usd.last_unread = mats.unread
     if mat is not None: usd_color.write_glb(V, F, C, mat, out)
     else: trimesh.Trimesh(V, F, vertex_colors=(np.clip(C, 0, 1) * 255).astype(np.uint8), vertex_normals=N, process=False).export(out)
+    _from_usd.last_plain = mats.result(plain=True) if mat is None else None
     _from_usd.last_colors = np.clip(C, 0, 1)
+    _from_usd.last_corner_colors = np.clip(np.concatenate([cols[c[1]][c[0]].astype(np.float32) if isinstance(c, tuple) else c for c in CC]), 0, 1) if any_cc else None
     _from_usd.last_parts = (PN, np.concatenate(PI))
     _from_usd.last_normals = N; _from_usd.last_corner_normals = NF
     return V, F, parts, out, int(sum(uniq.values())), has_c, [f'USD upAxis={up}, metersPerUnit={mpu}' + ('' if UsdGeom.StageHasAuthoredMetersPerUnit(st) else ' (파일에 없음 — 기본값)')]
@@ -264,6 +273,7 @@ def load(path, tmpdir=None):
         m.VNF = getattr(_from_usd, 'last_corner_normals', None)   # RND-OM-1
         m.PN, m.PI = _from_usd.last_parts
         m.mat, m.mat_unread = _from_usd.last_mat, _from_usd.last_unread; m.has_texture = m.mat is not None
+        m.mat_plain, m.VCF = _from_usd.last_plain, _from_usd.last_corner_colors
         m.struct_src = path; m.unit_m = float(n[0].split('metersPerUnit=')[1].split()[0]) if 'metersPerUnit=' in n[0] else None
         m.unit_authored = '기본값' not in n[0]
         m.nF_unique = nu
@@ -380,6 +390,18 @@ def load(path, tmpdir=None):
     return _sanitize(m)
 
 
+def material_first(A, B):
+    """A material hides the displayColor of a USD mesh. When both files are USD and all their materials could be read, the colors that are seen are compared: the same model written
+    without its displayColor, or with another one below the material, has not lost its color. Only for originals whose color is checked anyway (they have a displayColor)."""
+    if A.has_texture or not A.has_color: return
+    if getattr(A, 'mat_plain', None) is None or (getattr(B, 'mat', None) is None and getattr(B, 'mat_plain', None) is None): return
+    for m in (A, B):
+        if m.mat is None:
+            m.mat = m.mat_plain
+            if m.render_path: usd_color.write_glb(m.V, m.F, m.VC, m.mat, m.render_path)
+        m.all_colored = bool((m.mat['g'] > 0).all())
+
+
 def _sanitize(m):
     """깨진 숫자(NaN·무한) 정점을 쓰는 면과 완전히 같은 중복 면을 뺀다(메모에 남김)."""
     m.nF_file = int(len(m.F))                                                                     
@@ -388,7 +410,8 @@ def _sanitize(m):
         keep = ~bad[m.F].any(1); m.notes.append(f'깨진 숫자(NaN 등) 정점 {int(bad.sum())}개 → 그 정점을 쓰는 면 {int((~keep).sum())}개 제외')
         if getattr(m, 'VNF', None) is not None: m.VNF = m.VNF[keep]
         if getattr(m, 'PI', None) is not None: m.PI = m.PI[keep]
-        if getattr(m, 'mat', None) is not None: m.mat = usd_color.take(m.mat, keep)
+        for k in ('mat', 'mat_plain'): setattr(m, k, usd_color.take(getattr(m, k, None), keep))
+        if getattr(m, 'VCF', None) is not None: m.VCF = m.VCF[keep]
         m.F, m.FP = m.F[keep], m.FP[keep]; m.V = np.where(bad[:, None], 0.0, m.V)
     key = np.sort(m.F, axis=1)
     from .par import urows as _urows
@@ -397,7 +420,8 @@ def _sanitize(m):
         first = np.sort(first); m.notes.append(f'완전히 겹친 중복 면 {len(m.F) - len(first)}개 제거')
         if getattr(m, 'VNF', None) is not None: m.VNF = m.VNF[first]
         if getattr(m, 'PI', None) is not None: m.PI = m.PI[first]
-        if getattr(m, 'mat', None) is not None: m.mat = usd_color.take(m.mat, first)
+        for k in ('mat', 'mat_plain'): setattr(m, k, usd_color.take(getattr(m, k, None), first))
+        if getattr(m, 'VCF', None) is not None: m.VCF = m.VCF[first]
         m.F, m.FP = m.F[first], m.FP[first]
     if len(m.F) == 0: raise ValueError('쓸 수 있는 면이 없음(정점이 모두 깨짐)')
     return m
@@ -413,7 +437,8 @@ def _sample(tex, uv):
 def color_at(m, F, fi, bary):
     """표면 점의 색(꼭짓점 색 보간 또는 UV→텍스처 쌍선형 조회) × 재질 기본색. bary = (w0,w1,w2)."""
     if not hasattr(m, 'VC'): return None
-    f = F[fi]; c = (m.VC[f] * bary[:, :, None]).sum(1)
+    corner = getattr(m, 'VCF_clean', None)
+    f = F[fi]; c = ((m.VC[f] if corner is None else corner[fi]) * bary[:, :, None]).sum(1)
     if getattr(m, 'mat', None) is not None: return np.clip(usd_color.paint(getattr(m, 'mat_clean', m.mat), fi, bary, c, _sample), 0, 1)
     uv = (m.UV[f] * bary[:, :, None]).sum(1); part = m.FP_clean[fi] if hasattr(m, 'FP_clean') else m.FP[fi]
     for p in np.unique(part):
