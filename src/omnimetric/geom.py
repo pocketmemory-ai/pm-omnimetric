@@ -157,6 +157,7 @@ class Surf:
 
 def edges_info(Fw, Vw_pos, sharp_deg=30.0):
     """용접된 면 기준: 전체 모서리 수, 열린(경계) 모서리 수, 날카로운 모서리 목록."""
+    Fw = np.asarray(Fw, np.int64)   # the edge number below needs 64 bits
     E = np.sort(np.vstack([Fw[:, [0, 1]], Fw[:, [1, 2]], Fw[:, [2, 0]]]), axis=1)
     fid = np.tile(np.arange(len(Fw)), 3)
     key = E[:, 0] * (Fw.max() + 1) + E[:, 1]
@@ -319,6 +320,7 @@ def flipped_area(V, F, Fw):
 
 def winding_consistency(Fw):
     """내부 모서리 중 이웃 면이 같은 방향으로 지나는(=면 방향이 어긋난) 비율."""
+    Fw = np.asarray(Fw, np.int64)
     E = np.vstack([Fw[:, [0, 1]], Fw[:, [1, 2]], Fw[:, [2, 0]]])
     key_dir = E[:, 0] * (Fw.max() + 1) + E[:, 1]
     _, c = np.unique(key_dir, return_counts=True)
