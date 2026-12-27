@@ -44,6 +44,23 @@ def hero_view(r):
     return out
 
 
+def upright_view(r, size=320):
+    """First picture: the model standing upright, seen from above at an angle, from the side where most of it shows. For the eye only; the score uses the 14 directions."""
+    from . import render as RD
+    e = r['_err']; free = os.path.splitext(str(r['inputs']['original'].get('path') or ''))[1].lower() in ('.stl', '.ply', '.obj')   # these formats do not say which way is up
+    A, B = (V if free else np.column_stack([V[:, 0], -V[:, 2], V[:, 1]]) for V in (e['VA'], e['VB']))   # read with Y up, drawn with Z up
+    sc = RD.crop_scenes(A, e['FA'], B, e['FB']); P = np.vstack([A[np.unique(e['FA'])], B[np.unique(e['FB'])]]); shots = []
+    for d in RD.DIRS[(np.abs(RD.DIRS[:, :2]) > 0.1).all(1) & (RD.DIRS[:, 2] > 0.1)]:
+        ax = np.array([*RD._basis(d), d]); q = P @ ax.T; lo, hi = q.min(0), q.max(0)
+        view = ((lo + hi) / 2 @ ax, d, float((hi - lo)[:2].max() / 2) or 1.0, size, float(np.linalg.norm(hi - lo)) or 1.0)
+        img, hit = RD._ray_img(sc[0], *view[:4], far=view[4]); shots.append((int(hit.sum()), img, view))
+    _, a, view = max(shots, key=lambda s: s[0]); b, _ = RD._ray_img(sc[1], *view[:4], far=view[4])
+    return np.repeat(np.hstack([a, b])[..., None], 3, 2)
+
+
+UPRIGHT_T = {'ko': '비스듬히 위에서 본 모습: 원본 | 결과', 'en': 'Seen from above at an angle: Original | Result', 'ja': '斜め上から見た姿：原本 | 結果'}
+
+
 def _mark(E, shapes, cam, cps, wv):
     from . import render as RD
     from PIL import ImageDraw, ImageFont
@@ -821,6 +838,11 @@ def _page(r, lg, hm, work, no, scn=(), sample_id=None, setting=None):
         if bi != pick[0]: pick = list(dict.fromkeys([bi, sv['worst_view']] + order[:2]))[:3]
         img = lambda i: hv['pair'] if (i == bi and hv.get('pair') is not None) else np.hstack([shapes[i][0], shapes[i][1]])
         views = ''.join(f'<figure><img src="data:image/png;base64,{_b64(img(i))}"><figcaption>{e(t["view"].format(i=i+1))}</figcaption></figure>' for i in pick)
+        im = r['_imgs']
+        if '_upright' not in im:
+            try: im['_upright'] = upright_view(r)
+            except Exception: im['_upright'] = None   # a picture less, the report itself is complete
+        if im['_upright'] is not None: views = f'<figure><img src="data:image/png;base64,{_b64(im["_upright"])}"><figcaption>{e(UPRIGHT_T.get(lg, UPRIGHT_T["en"]))}</figcaption></figure>' + views
         if hv.get('hero') is not None:
             nm = [x for x in hv['names'] if x]; ks = {kind(k) for k in hv['kinds'] if k}
             who = ', '.join(nm[:3]) + (f' +{len(nm) - 3}' if len(nm) > 3 else '') + (f" ({', '.join(sorted(ks))})" if ks else '')

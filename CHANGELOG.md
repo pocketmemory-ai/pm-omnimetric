@@ -12,6 +12,7 @@ Package version (pip) · engine version (shown in every report). Newest first.
 - `omnimetric-verify --help` and `omnimetric-mcp --help` print their help. Before, the first said "could not read" and the second started the server and waited without a word. Without the optional `mcp` package, `omnimetric-mcp` now says what to install.
 - Parts placed by one array of positions (USD PointInstancer, GLB `EXT_mesh_gpu_instancing`) are read one by one, each at its place. Before, only the pattern part was read, once: a missing, moved, turned or hidden placement was not seen ("pass"), and the same model written out part by part failed. A `.gltf` with this extension has to be saved as GLB first. Files with such arrays take longer to check, because all their parts are now measured.
 - Less memory on models where thousands of thin triangles meet around one place: the candidates are measured in groups. The values are the same.
+- Reports: the first picture shows the model standing upright, seen from above at an angle. Before, a table or a machine could lie on its side. Scores do not use this picture.
 
 ## 0.2.6 — missing parts and BIM properties are named (2026-12-24) · engine 2.9.9-rd34
 
