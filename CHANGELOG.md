@@ -2,7 +2,10 @@
 
 Package version (pip) · engine version (shown in every report). Newest first.
 
-## Unreleased
+## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-27) · engine 2.9.9-rd35
+
+The six bundled example cases give the same verdicts and scores as in 0.2.6. This version removes false findings and reads more of what is in the files. It does not find more kinds of small local changes than 0.2.6: see "Limits" in the README for what a pass does not rule out.
+
 
 - Long checks show what they are doing: after 5 seconds, and then every 15 seconds, one line goes to stderr (`omnimetric: measuring distances ... 35 s`). This includes `--demo` and `gate`. The verdict and the JSON on stdout and the exit codes are unchanged. `OMNIMETRIC_PROGRESS=0` turns the lines off.
 - **Files outside the folder of a model are not read.** A USD, glTF, OBJ, DAE or STEP file can point to other files. When it points to a file outside its own folder (or on a network share), the check now stops with exit code 2 and names that file, instead of reading it. Files next to the model and in its subfolders work as before. For FBX read with the FBX SDK, pictures outside the folder are skipped. If a project you trust keeps its files in another folder, add `--allow-outside` or set `OMNIMETRIC_ALLOW_OUTSIDE=1` (for `gate`, `batch` and the MCP server).
@@ -13,6 +16,12 @@ Package version (pip) · engine version (shown in every report). Newest first.
 - Parts placed by one array of positions (USD PointInstancer, GLB `EXT_mesh_gpu_instancing`) are read one by one, each at its place. Before, only the pattern part was read, once: a missing, moved, turned or hidden placement was not seen ("pass"), and the same model written out part by part failed. A `.gltf` with this extension has to be saved as GLB first. Files with such arrays take longer to check, because all their parts are now measured.
 - USD: pictures of standard materials (UsdPreviewSurface with UsdUVTexture and its UVs) are read, so colors can be compared. A USD result with the right pictures no longer gets "color or texture lost", and a changed or lost picture is found when the original is USD. If a material of the result cannot be read (for example MDL only), the report says that colors were not compared.
 - Less memory on models where thousands of thin triangles meet around one place: the candidates are measured in groups. The values are the same.
+- Models with thousands of parts are checked faster (a test with 6,000 parts: 58 instead of 84 seconds). The result is the same.
+- OBJ and PLY files that have UVs but no picture (for example an OBJ sent without its material file) no longer get "color or texture lost". The reader puts in a small grey picture by itself, and that was taken for the original's texture.
+- USD: `displayColor` written per triangle corner, per polygon or with indices is read as written. Before, only the first color of such a mesh was used, so the same colors written in another way gave a false "color differs" and a "review". When all materials of both USD files can be read, the material colors are compared, because a `displayColor` below a material is not seen. This also means that a changed material color is now found in USD files that have a `displayColor`.
+- IFC: two parts that share the arcs of their sections (curved window frames) could be read with a wrong shape, and a correct result was reported as "part missing" or "shape changed". Such parts are now read one by one.
+- Reports: a result with more faces than the original says "3.6% more" instead of "-3.6% fewer". `report.json` is unchanged (`tri_reduction_pct` is negative when there are more).
+- The note about the largest error no longer says "measured over the whole surface without gaps". It is the largest distance that was measured; the true maximum can be a little larger. The number is the same.
 - Reports: the first picture shows the model standing upright, seen from above at an angle. Before, a table or a machine could lie on its side. Scores do not use this picture.
 - README: the limits name the kinds of changes this version can miss. Reports: "part count" in the list of measured items is marked "for information", because a different number of parts alone does not change the verdict (only more than double or less than half gives a warning).
 

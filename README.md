@@ -157,7 +157,7 @@ omnimetric gate original.step converted.glb --allow-review --json-out verdict.js
 In GitHub Actions, the same gate is one step ([PM OmniMetric gate on GitHub Marketplace](https://github.com/marketplace/actions/pm-omnimetric-gate)). It writes the verdict to the job summary and keeps the full report as an artifact:
 
 ```yaml
-- uses: pocketmemory-ai/pm-omnimetric@v0.2.6
+- uses: pocketmemory-ai/pm-omnimetric@v0.2.7
   with:
     original: models/robot.step
     converted: build/robot.glb
@@ -223,7 +223,7 @@ The numbers in these example reports describe these example files only.
 
 ### A large BIM model
 
-In PM AutoTwin Studio, on one public Revit building model (IFC2X3 export from Revit 2027, all property sets on), we converted IFC to OpenUSD and compared the two by GlobalId: 3,258 elements and 162,723 properties, 0 mismatches. Two separate IFC readers (IfcOpenShell and IFClite) gave the same result. That property-by-property comparison runs in PM AutoTwin Studio; this package reads IFC too (install with `[cad]`) and checks shape, parts and names.
+In PM AutoTwin Studio, on one public Revit building model (IFC2X3 export from Revit 2027, all property sets on), we converted IFC to OpenUSD and compared the two by GlobalId: 3,258 elements and 162,723 properties, 0 mismatches. Two separate IFC readers (IfcOpenShell and IFClite) gave the same result. That property-by-property comparison runs in PM AutoTwin Studio; this package reads IFC too (install with `[ifc]`) and checks shape, parts and names.
 
 ## Result format
 
@@ -337,7 +337,7 @@ For the checks in this package, yes. Studio runs a few more checks, so for some 
 - A different number of parts is reported for information only. It becomes a warning only when the number more than doubles or drops below half. Read it as a hint to look, not as a check that every part is right.
 - A few checks that PM AutoTwin Studio runs are not in this package (see above).
 - The largest difference is measured part against the same part only when part names match in both files. Without matching names it uses the nearest surface of the whole model, so a part that sits very close (a bolt in a hole) can make a change look smaller. Results of 0.2.3 and earlier always used the whole model.
-- A model that has only plain material colors (no picture, no vertex colors) is not checked for color. Added color is not reported when the original has none.
+- A model that has only plain material colors (no picture, no vertex colors or `displayColor`) is not checked for color. Added color is not reported when the original has none.
 - Large originals are slow: 10 minutes or more above 3 million faces with thousands of parts.
 - The browser demo reads GLB, glTF, OBJ, STL and PLY up to 50 MB. USD, IFC and STEP need the installed package.
 - Compressed GLB (Draco, meshopt) needs the optional Node.js decoder (see Install).
@@ -349,7 +349,7 @@ If you use PM OmniMetric in a paper or a report, please cite it. GitHub shows th
 
 ## Version and changes
 
-`omnimetric --version` prints the package version and the measuring engine version, for example `pm-omnimetric 0.1.3 (engine 2.9.9-rd31)`. Every report shows the engine version next to its result, and `omnimetric-verify` uses it to recompute the report ID. The engine number is the same one PM AutoTwin Studio uses for these checks. What changed in each release: [CHANGELOG.md](https://github.com/pocketmemory-ai/pm-omnimetric/blob/main/CHANGELOG.md).
+`omnimetric --version` prints the package version and the measuring engine version, for example `pm-omnimetric 0.2.7 (engine 2.9.9-rd35)`. Every report shows the engine version next to its result, and `omnimetric-verify` uses it to recompute the report ID. The engine number is the same one PM AutoTwin Studio uses for these checks. What changed in each release: [CHANGELOG.md](https://github.com/pocketmemory-ai/pm-omnimetric/blob/main/CHANGELOG.md).
 
 ## What is open and what is not
 
