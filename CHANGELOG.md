@@ -2,7 +2,7 @@
 
 Package version (pip) · engine version (shown in every report). Newest first.
 
-## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-27) · engine 2.9.9-rd35
+## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-28) · engine 2.9.9-rd35
 
 The six bundled example cases give the same verdicts and scores as in 0.2.6. This version removes false findings and reads more of what is in the files. It does not find more kinds of small local changes than 0.2.6: see "Limits" in the README for what a pass does not rule out.
 
@@ -16,10 +16,10 @@ The six bundled example cases give the same verdicts and scores as in 0.2.6. Thi
 - Parts placed by one array of positions (USD PointInstancer, GLB `EXT_mesh_gpu_instancing`) are read one by one, each at its place. Before, only the pattern part was read, once: a missing, moved, turned or hidden placement was not seen ("pass"), and the same model written out part by part failed. A `.gltf` with this extension has to be saved as GLB first. Files with such arrays take longer to check, because all their parts are now measured.
 - USD: pictures of standard materials (UsdPreviewSurface with UsdUVTexture and its UVs) are read, so colors can be compared. A USD result with the right pictures no longer gets "color or texture lost", and a changed or lost picture is found when the original is USD. If a material of the result cannot be read (for example MDL only), the report says that colors were not compared.
 - Less memory on models where thousands of thin triangles meet around one place: the candidates are measured in groups. The values are the same.
-- Models with thousands of parts are checked faster (a test with 6,000 parts: 58 instead of 84 seconds). The result is the same.
+- Models with thousands of parts are checked faster (about a third less time in a test with 6,000 parts). The result is the same.
 - OBJ and PLY files that have UVs but no picture (for example an OBJ sent without its material file) no longer get "color or texture lost". The reader puts in a small grey picture by itself, and that was taken for the original's texture.
 - USD: `displayColor` written per triangle corner, per polygon or with indices is read as written. Before, only the first color of such a mesh was used, so the same colors written in another way gave a false "color differs" and a "review". When all materials of both USD files can be read, the material colors are compared, because a `displayColor` below a material is not seen. This also means that a changed material color is now found in USD files that have a `displayColor`.
-- IFC: two parts that share the arcs of their sections (curved window frames) could be read with a wrong shape, and a correct result was reported as "part missing" or "shape changed". Such parts are now read one by one.
+- IFC: two parts that share the arcs of their sections (curved window frames) could be read with a wrong shape, so a correct result could look changed or get a too large maximum distance. Such parts are now read one by one.
 - Without the optional support for STEP/IGES or IFC, the message names what to install (`pip install "pm-omnimetric[cad]"` or `[ifc]`). Before, it only said "CAD conversion failed" or named a missing module.
 - Reports: a result with more faces than the original says "3.6% more" instead of "-3.6% fewer". `report.json` is unchanged (`tri_reduction_pct` is negative when there are more).
 - Reports: the overall score on the first page is one line at the left ("90.16 / 100") on wide screens too.
