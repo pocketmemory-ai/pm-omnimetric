@@ -119,6 +119,8 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     A.FP_clean, B.FP_clean = A.FP[oka], B.FP[okb]
     for M_, ok_ in ((A, oka), (B, okb)): M_.PI_clean = None if getattr(M_, 'PI', None) is None else M_.PI[ok_]   # I-257
     for M_, ok_ in ((A, oka), (B, okb)): M_.VNF_clean = None if getattr(M_, 'VNF', None) is None else M_.VNF[ok_]   # RND-OM-1
+    for M_, ok_ in ((A, oka), (B, okb)):
+        if getattr(M_, 'mat', None) is not None: M_.mat_clean = L.usd_color.take(M_.mat, ok_)
     if len(Fa) == 0 or len(Fb) == 0: raise ValueError('유효한 면이 없음')
     lo, hi = A.V.min(0), A.V.max(0); diag = float(np.linalg.norm(hi - lo))
     dB = float(np.linalg.norm(B.V.max(0) - B.V.min(0)))
@@ -889,7 +891,9 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             try: tvr = None if B.render_path is None else R.texture_visual(A.render_path, B.render_path, (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
             except Exception as e: tvr = None; notes.append(f'텍스처 렌더(보고서 그림용) 실패: {type(e).__name__}')
             if tvr: imgs['texture'] = tvr.pop('imgs')
-    if (A.has_texture or A.has_color) and rext_ in NO_COLOR_EXT:                                                     
+    if getattr(A, 'mat', None) is not None and getattr(B, 'mat_unread', None):
+        notes.append(f'결과의 재질을 읽지 못해 색은 비교하지 않음: {B.mat_unread[0]}')
+    elif (A.has_texture or A.has_color) and rext_ in NO_COLOR_EXT:                                                     
         notes.append(f'결과 형식 {rext_[1:].upper()}는 색·텍스처를 담을 수 없어 텍스처 점수와 판정에서 뺐습니다(형식 한계, 가중치 재분배).')
     elif A.has_texture or A.has_color:
         ca = L.color_at(A, Fa, fia, bya); cb = L.color_at(B, Fb, pidb, byab)

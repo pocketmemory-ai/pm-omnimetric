@@ -41,5 +41,7 @@ jobs:
         run: python tests/check_progress.py
       - name: Parts placed by an array of positions
         run: python tests/check_placements.py
+      - name: Pictures of USD standard materials
+        run: python tests/check_usd_color.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

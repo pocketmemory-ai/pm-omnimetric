@@ -4,7 +4,7 @@ FBX는 FBX SDK(fbx 모듈)로 바로 읽음(fbx_sdk.py) — 없으면 FBX2glTF �
 import os, sys, subprocess, tempfile, hashlib, json
 from dataclasses import dataclass, field
 import numpy as np, trimesh
-from . import folder, placed
+from . import folder, placed, usd_color
 
                                                                        
 CAD_PY = os.environ.get('OM2_CAD_PY') or sys.executable
@@ -43,7 +43,7 @@ def _from_usd(path, tmpdir):
     Nc, any_fv = [], False   # RND-OM-1: 삼각형 모서리마다의 법선(faceVarying) — 꼭짓점 하나로 평균 내면 각진 상자 음영이 45°쯤 기운 것으로 읽힘
     has_c = False
     uniq = {}; PN, PI = [], []   # I-257: 부품 이름(메시, 윗단)과 면마다의 부품 번호 — 부품끼리 재기에만 씀(점수·구조 비교에는 안 씀)
-    split = {}; total = 0
+    split = {}; total = 0; mats = usd_color.Colors(path)
     for p, M, is_placed in placed.usd_meshes(st, cache):
         m = UsdGeom.Mesh(p)
         pts = m.GetPointsAttr().Get(); cnt = m.GetFaceVertexCountsAttr().Get(); idx = m.GetFaceVertexIndicesAttr().Get()
@@ -61,6 +61,7 @@ def _from_usd(path, tmpdir):
         tris = idx[cor].astype(np.int64)
         uniq[str(p.GetPrimInPrototype().GetPath()) if p.IsInstanceProxy() else str(p.GetPath())] = int(len(tris))
         Vs.append(pts); Fs.append(tris + off); off += len(pts); parts += 1
+        mats.add(p, cnt, idx, cor, len(pts))
         PN.append((p.GetName(), p.GetParent().GetName() or p.GetName())); PI.append(np.full(len(tris), len(PN) - 1))
         nv = fv = None
         if has_n:
@@ -101,8 +102,9 @@ def _from_usd(path, tmpdir):
         V = V[:, [0, 2, 1]] * np.array([1, 1, -1])
         if N is not None: N = N[:, [0, 2, 1]] * np.array([1, 1, -1])
         if NF is not None: NF = NF[:, :, [0, 2, 1]] * np.array([1, 1, -1])
-    tm = trimesh.Trimesh(V, F, vertex_colors=(np.clip(C, 0, 1) * 255).astype(np.uint8), vertex_normals=N, process=False)
-    out = os.path.join(tmpdir, os.path.basename(path) + '.glb'); tm.export(out)
+    out = os.path.join(tmpdir, os.path.basename(path) + '.glb'); mat = _from_usd.last_mat = mats.result(); _from_usd.last_unread = mats.unread
+    if mat is not None: usd_color.write_glb(V, F, C, mat, out)
+    else: trimesh.Trimesh(V, F, vertex_colors=(np.clip(C, 0, 1) * 255).astype(np.uint8), vertex_normals=N, process=False).export(out)
     _from_usd.last_colors = np.clip(C, 0, 1)
     _from_usd.last_parts = (PN, np.concatenate(PI))
     _from_usd.last_normals = N; _from_usd.last_corner_normals = NF
@@ -254,6 +256,7 @@ def load(path, tmpdir=None):
         m.VN = _N if _N is not None else np.zeros((len(V), 3)); m.HVN = np.array([_N is not None], bool)
         m.VNF = getattr(_from_usd, 'last_corner_normals', None)   # RND-OM-1
         m.PN, m.PI = _from_usd.last_parts
+        m.mat, m.mat_unread = _from_usd.last_mat, _from_usd.last_unread; m.has_texture = m.mat is not None
         m.struct_src = path; m.unit_m = float(n[0].split('metersPerUnit=')[1].split()[0]) if 'metersPerUnit=' in n[0] else None
         m.unit_authored = '기본값' not in n[0]
         m.nF_unique = nu
@@ -377,6 +380,7 @@ def _sanitize(m):
         keep = ~bad[m.F].any(1); m.notes.append(f'깨진 숫자(NaN 등) 정점 {int(bad.sum())}개 → 그 정점을 쓰는 면 {int((~keep).sum())}개 제외')
         if getattr(m, 'VNF', None) is not None: m.VNF = m.VNF[keep]
         if getattr(m, 'PI', None) is not None: m.PI = m.PI[keep]
+        if getattr(m, 'mat', None) is not None: m.mat = usd_color.take(m.mat, keep)
         m.F, m.FP = m.F[keep], m.FP[keep]; m.V = np.where(bad[:, None], 0.0, m.V)
     key = np.sort(m.F, axis=1)
     from .par import urows as _urows
@@ -385,23 +389,27 @@ def _sanitize(m):
         first = np.sort(first); m.notes.append(f'완전히 겹친 중복 면 {len(m.F) - len(first)}개 제거')
         if getattr(m, 'VNF', None) is not None: m.VNF = m.VNF[first]
         if getattr(m, 'PI', None) is not None: m.PI = m.PI[first]
+        if getattr(m, 'mat', None) is not None: m.mat = usd_color.take(m.mat, first)
         m.F, m.FP = m.F[first], m.FP[first]
     if len(m.F) == 0: raise ValueError('쓸 수 있는 면이 없음(정점이 모두 깨짐)')
     return m
+
+
+def _sample(tex, uv):
+    h, w = tex.shape[:2]; x = (uv[:, 0] % 1.0) * (w - 1); y = (1 - (uv[:, 1] % 1.0)) * (h - 1)
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)
+    ax, ay = (x - x0)[:, None], (y - y0)[:, None]
+    return tex[y0, x0] * (1 - ax) * (1 - ay) + tex[y0, x1] * ax * (1 - ay) + tex[y1, x0] * (1 - ax) * ay + tex[y1, x1] * ax * ay
 
 
 def color_at(m, F, fi, bary):
     """표면 점의 색(꼭짓점 색 보간 또는 UV→텍스처 쌍선형 조회) × 재질 기본색. bary = (w0,w1,w2)."""
     if not hasattr(m, 'VC'): return None
     f = F[fi]; c = (m.VC[f] * bary[:, :, None]).sum(1)
+    if getattr(m, 'mat', None) is not None: return np.clip(usd_color.paint(getattr(m, 'mat_clean', m.mat), fi, bary, c, _sample), 0, 1)
     uv = (m.UV[f] * bary[:, :, None]).sum(1); part = m.FP_clean[fi] if hasattr(m, 'FP_clean') else m.FP[fi]
     for p in np.unique(part):
         tex = m.TEX[p]
         if tex is None: continue
-        k = part == p; h, w = tex.shape[:2]
-        x = (uv[k, 0] % 1.0) * (w - 1); y = (1 - (uv[k, 1] % 1.0)) * (h - 1)
-        x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); x1, y1 = np.minimum(x0 + 1, w - 1), np.minimum(y0 + 1, h - 1)
-        ax, ay = (x - x0)[:, None], (y - y0)[:, None]
-        t = tex[y0, x0] * (1 - ax) * (1 - ay) + tex[y0, x1] * ax * (1 - ay) + tex[y1, x0] * (1 - ax) * ay + tex[y1, x1] * ax * ay
-        c[k] = t * m.FAC[p]
+        k = part == p; c[k] = _sample(tex, uv[k]) * m.FAC[p]
     return np.clip(c, 0, 1)

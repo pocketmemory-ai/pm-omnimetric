@@ -57,6 +57,7 @@ _T = [
     ('1단위 = 1{}(사용자 지정)', r'1 unit = 1\1 (user specified)'),
 ]
 # "<what> failed: <exception name>" notes (core.py)
+_T.append(('결과의 재질을 읽지 못해 색은 비교하지 않음: {}', r'Colors were not compared, because a material of the result could not be read: \1'))
 _FAIL = [
     ('독립 재측정', 'Independent re-measurement'), ('구멍 면적 점검', 'Hole area check'), ('자기 교차 검사', 'Self-intersection check'),
     ('법선(음영) 비교', 'Normal (shading) comparison'), ('사라진 부품 자리 설명', 'Missing-part location explanation'),
