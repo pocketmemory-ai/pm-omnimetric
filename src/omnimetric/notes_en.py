@@ -25,7 +25,7 @@ _T = [
      r'Result is \1% larger in every direction - because this is a customer-tolerance judgement, size was not matched and it was measured as is'),
     ('결과 상자가 모든 방향으로 {}% 크지만 배율로 설명되지 않음(크기를 맞춰도 평균 거리 {} → {}) — 표면이 고르게 밀린 것으로 보고 크기 보정 없이 그대로 잼',
      r'Result bounding box is \1% larger in every direction but a scale does not explain it (mean distance \2 -> \3 even after matching) - treated as an evenly offset surface and measured without size correction'),
-    ('최대 오차: 표면 전체를 빠짐없이 재서 {}(표본만으로는 {})', r'Max error: measured over the whole surface without gaps, \1 (\2 from samples alone)'),
+    ('최대 오차: 표본 밖 지점까지 더 재서, 실제로 잰 값 중 최대 {}(표본만으로는 {})', r'Max error: \1, the largest distance measured, with more points than the samples (\2 from samples alone); the true maximum can be a little larger'),
     ('표본 최대({})가 계산 상한({})보다 커서 상한까지로 맞춤(표본 float32 근사 오차)',
      r'Sample max (\1) exceeded the computed upper bound (\2), so it was clamped to the bound (float32 approximation error in samples)'),
     # --- core.py: orientation / normals / holes

@@ -285,7 +285,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         dnA, PA_ = _dense_max(A.V, Fa, SB); dnB, PB_ = _dense_max(B.V, Fb, SA)                         
         if keepA is not None: dnA = np.where(hid[cKDTree(Pa).query(PA_, workers=-1)[1]], 0.0, dnA)
         hd_dense = float(max(dnA.max(), dnB.max()))
-    if hd_dense > hd: notes.append(f'최대 오차: 표면 전체를 빠짐없이 재서 {hd_dense:.4g}(표본만으로는 {hd:.4g})'); hd = hd_dense
+    if hd_dense > hd: notes.append(f'최대 오차: 표본 밖 지점까지 더 재서, 실제로 잰 값 중 최대 {hd_dense:.4g}(표본만으로는 {hd:.4g})'); hd = hd_dense
                                                                                         
     if cert:
         o2r_max, r2o_max = max(float(dab.max()), cert['a2b']['lb']), max(float(dba.max()), cert['b2a']['lb'])

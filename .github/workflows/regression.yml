@@ -47,5 +47,7 @@ jobs:
         run: python tests/check_uv_without_picture.py
       - name: A result with more faces is written as more
         run: python tests/check_more_faces.py
+      - name: Wording of the largest-error note
+        run: python tests/check_max_note.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

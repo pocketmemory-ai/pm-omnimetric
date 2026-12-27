@@ -718,8 +718,8 @@ def _sha_full(path, short):
 
 
 def _note_text(n, um=None, hd=None):
-    """'표면 전체를 빠짐없이 재서'가 G1 '상한 미확정'과 반대로 읽히던 것 — 실측 최대라는 뜻만 남기고 G1 줄을 가리킨다."""
-    head = '최대 오차: 표면 전체를 빠짐없이 재서 '
+    """G1 '상한 미확정'과 반대로 읽히지 않게 실측 최대라는 뜻만 남기고 G1 줄을 가리킨다."""
+    head = '최대 오차: 표본 밖 지점까지 더 재서, 실제로 잰 값 중 최대 '
     mm = (lambda m: _fmt(float(m.group(1)), um)) if um else None                                                        
     if n.startswith(head):
         body = n[len(head):]
