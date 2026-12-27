@@ -37,5 +37,7 @@ jobs:
         run: python tests/check_report_id.py
       - name: Every command prints its help
         run: python tests/check_help.py
+      - name: Progress lines stay on stderr
+        run: python tests/check_progress.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

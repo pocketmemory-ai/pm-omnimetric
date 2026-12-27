@@ -26,6 +26,7 @@ def _env() -> dict:
     env = dict(os.environ)
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
+    env["OMNIMETRIC_PROGRESS"] = "0"   # stderr is read here as the reason of a failure
     return env
 
 

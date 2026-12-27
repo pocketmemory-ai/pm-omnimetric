@@ -28,7 +28,7 @@ def main(argv=None):
             st.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
-    from omnimetric import core, report, cli
+    from omnimetric import core, report, cli, progress
     langs = [x.strip().lower() for x in a.lang.split(",") if x.strip()]
     orig = os.path.join(HERE, "original.glb")
     print("PM OmniMetric demo: the original robot work cell compared with two results (about 1 minute each).", flush=True)
@@ -36,9 +36,11 @@ def main(argv=None):
     paths = []
     for step, name, conv, want, title in CASES:
         print(f"\n{step} {title}", flush=True)
-        r = core.evaluate(orig, os.path.join(HERE, conv), "general", render=True)
         out = os.path.abspath(os.path.join(a.out, name))
-        report.write(r, out, "", "OM-DRAFT", langs=langs)
+        with progress.show():
+            r = core.evaluate(orig, os.path.join(HERE, conv), "general", render=True)
+            progress.stage("writing the report")
+            report.write(r, out, "", "OM-DRAFT", langs=langs)
         lines = cli.brief_en(r).splitlines()
         print("    " + lines[0], flush=True)
         for ln in [x for x in lines if x.startswith("missing part")][:3]:

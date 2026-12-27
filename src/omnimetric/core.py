@@ -3,7 +3,7 @@
 import time, json, platform, os
 import numpy as np
 from scipy.spatial import cKDTree
-from . import load as L, geom as G, render as R, structure as ST, surface as SF, par as _par
+from . import load as L, geom as G, render as R, structure as ST, surface as SF, par as _par, progress
 
 VERSION = '2.9.9-rd34'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
 
@@ -153,6 +153,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                        
     Pa, fia, area_a, bya = G.sample(A.V, Fa, n); Pb, fib, area_b, byb = G.sample(B.V, Fb, n, seed=G.SEED + 1)
     Na, Nb = G.face_normals(A.V, Fa)[fia], G.face_normals(B.V, Fb)[fib]
+    progress.stage('measuring distances')
     SA, SB = G.Surf(A.V, Fa), G.Surf(B.V, Fb)
     gross = any(f['level'] == '치명' and f['code'] in ('SCALE', 'OFFSET') for f in flags)
                                                                                         
@@ -344,6 +345,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                    
     dots = np.einsum('ij,ij->i', Na, nab)
     wv = wa * vis if vis.any() else wa
+    progress.stage('checking edges, holes and faces')
     (Fa_u, Fwa_u, dup_a), (Fb_u, Fwb_u, dup_b), (flip_a, flip_b), Vwa, Vwb, eia, eib, nm_ab = mesh_bg.get('m') if mesh_bg is not None else _mesh_pre()
     dup_new = min(dup_b - dup_a, ((len(Fb) - len(Fb_u)) - (len(Fa) - len(Fa_u))) / max(len(Fb), 1))   # doubled faces the original already had are not new, even when the other faces were reduced
     if dup_new > 0.005: flags.append(dict(level='주의', code='DUPLICATE', msg=f'같은 자리에 겹친 중복 면 {100 * dup_new:.1f}% — 깜빡임·용량 낭비 원인'))
@@ -739,6 +741,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         pass
     except Exception as e:
         notes.append(f'관통 구멍 비교 실패: {type(e).__name__}')
+    progress.stage('measuring part against part')
     byp = None   # I-257: 같은 부품끼리 잰 최대 거리(옆 부품 면이 끼어들지 않음). 점수에는 안 씀, 허용 오차 판정에는 큰 쪽을 씀
     if not gross:
         try:
@@ -792,6 +795,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             oa_ = {n['name'] for n in ST._from_obj(orig) if n['name']}; ob_ = {n['name'] for n in ST._from_obj(opt) if n['name']}
             if len(oa_) > 1: kept = round(100 * len(oa_ & ob_) / len(oa_), 1)
         except Exception: pass
+    progress.stage('comparing names, materials and properties')
     info_r = None; st_cmp = None
     try: st_cmp = ST.compare(ST.extract(getattr(A, 'struct_src', None) or orig), ST.extract(getattr(B, 'struct_src', None) or opt))
     except Exception as e: notes.append(f'정보·구조 비교 실패: {type(e).__name__}')
@@ -873,6 +877,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             
     sv = tv = None; imgs = {}
     if render:
+        progress.stage('comparing pictures')
         try:
             sv = R.shape_visual(A.V, Fa, B.V, Fb)
         except Exception as e:

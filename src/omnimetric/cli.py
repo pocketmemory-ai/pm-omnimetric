@@ -4,7 +4,7 @@
 import sys, os, json, argparse, traceback, datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
-    from omnimetric import core
+    from omnimetric import core, progress
 except ImportError as _e:   # 12/8: Linux without libEGL/libGL - Open3D cannot load
     if 'libEGL' in str(_e) or 'libGL' in str(_e):
         sys.stderr.write('Open3D needs the system graphics libraries on Linux (no screen or GPU needed).' + chr(10) + '  Debian/Ubuntu: sudo apt-get install -y libegl1 libgl1 libgomp1' + chr(10) + '  (' + str(_e) + ')' + chr(10)); sys.exit(2)
@@ -248,11 +248,13 @@ def main(argv=None):
         if a.judge_by_tol and a.tol_mm is None: raise ValueError('--judge-by-tol needs --tol-mm (your tolerance in mm)')
         if a.allow_outside: os.environ['OMNIMETRIC_ALLOW_OUTSIDE'] = '1'
         stage = 'evaluate'
-        r = core.evaluate(a.orig, a.opt, a.preset, render=not a.norender, align=a.align, tol_mm=a.tol_mm, total_kg=a.total_kg, unit=a.unit, judge='tolerance' if a.judge_by_tol else 'score')
+        with progress.show(): r = core.evaluate(a.orig, a.opt, a.preset, render=not a.norender, align=a.align, tol_mm=a.tol_mm, total_kg=a.total_kg, unit=a.unit, judge='tolerance' if a.judge_by_tol else 'score')
         if a.out:
             stage = 'report'
             from omnimetric import report, brand
-            report.write(r, a.out, a.work, brand.issue('lightweight' if a.work else 'verify', os.path.basename(a.opt)) if a.issue else 'OM-DRAFT', langs=langs, sample_id=a.sample_id, setting=a.setting_ratio)
+            with progress.show() as p_:
+                p_.stage = 'writing the report'
+                report.write(r, a.out, a.work, brand.issue('lightweight' if a.work else 'verify', os.path.basename(a.opt)) if a.issue else 'OM-DRAFT', langs=langs, sample_id=a.sample_id, setting=a.setting_ratio)
             try: os.remove(os.path.join(a.out, 'error.json'))
             except FileNotFoundError: pass
         stage = 'print'
