@@ -538,7 +538,10 @@ def score_text(P, r, lg):
 def red_text(t, lg, o, z, pct):
     """Face count change. A few faces out of many rounds to 0.0%, so show the number instead of "no change"."""
     n = o - z
-    if n <= 0 or round(pct, 1) != 0: return t["red"].format(p=pct)
+    if n < 0:   # the result has more faces
+        if round(pct, 1): return {'ko': f'{-pct:.1f}% 늘어남', 'ja': f'{-pct:.1f}%増加'}.get(lg, f'{-pct:.1f}% more')
+        return {'ko': f'면 {-n:,}개 늘어남', 'ja': f'{-n:,}面増加'}.get(lg, f'{-n:,} more face{"s" if n < -1 else ""}')
+    if n == 0 or round(pct, 1) != 0: return t["red"].format(p=pct)
     return {'ko': f'면 {n:,}개 감소', 'ja': f'{n:,}面削減'}.get(lg, f'{n:,} fewer face{"s" if n > 1 else ""}')
 
 
