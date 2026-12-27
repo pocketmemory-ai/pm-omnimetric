@@ -22,6 +22,7 @@ The six bundled example cases give the same verdicts and scores as in 0.2.6. Thi
 - IFC: two parts that share the arcs of their sections (curved window frames) could be read with a wrong shape, and a correct result was reported as "part missing" or "shape changed". Such parts are now read one by one.
 - Without the optional support for STEP/IGES or IFC, the message names what to install (`pip install "pm-omnimetric[cad]"` or `[ifc]`). Before, it only said "CAD conversion failed" or named a missing module.
 - Reports: a result with more faces than the original says "3.6% more" instead of "-3.6% fewer". `report.json` is unchanged (`tri_reduction_pct` is negative when there are more).
+- Reports: the overall score on the first page is one line at the left ("90.16 / 100") on wide screens too.
 - The note about the largest error no longer says "measured over the whole surface without gaps". It is the largest distance that was measured; the true maximum can be a little larger. The number is the same.
 - Reports: the first picture shows the model standing upright, seen from above at an angle. Before, a table or a machine could lie on its side. Scores do not use this picture.
 - README: the limits name the kinds of changes this version can miss. Reports: "part count" in the list of measured items is marked "for information", because a different number of parts alone does not change the verdict (only more than double or less than half gives a warning).

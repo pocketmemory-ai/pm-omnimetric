@@ -77,10 +77,10 @@ figure.scene.is-sel img{outline:3px solid var(--om-navy,#25348A);outline-offset:
 .apage .ah2{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.apage .ah2 h2{flex:1}
 .apage table.aseal{width:auto;table-layout:auto;flex:none;margin-top:4px}.apage .aseal th{font-size:9px;text-align:center;padding:1px 4px;width:15mm}.apage .aseal td{height:14mm}
 .apage .nw{display:inline-block;white-space:nowrap}.apage .alimit{margin:6px 0 4px}
+.hero .hero-score{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:6px;text-align:left;min-width:0;max-width:none}
+.hero .hero-score .lab{white-space:nowrap}.hero .hero-score .s{flex-basis:100%}
 @media screen and (max-width:640px){
  .hero .grid.kpi>div:nth-child(odd){padding-left:0;border-left:0}.hero .grid.kpi{row-gap:12px}
- .hero .hero-score{flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;gap:6px;text-align:left;min-width:0;max-width:none}
- .hero .hero-score .lab{white-space:nowrap}.hero .hero-score .s{flex-basis:100%}
 }
 .apage p{margin:4px 0}
 @media print{html[data-view=audit] .apage p{margin:3px 0}}
