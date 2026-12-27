@@ -48,7 +48,10 @@ class Colors:
         sh = mat.ComputeSurfaceSource()[0]
         if not sh or sh.GetIdAttr().Get() != 'UsdPreviewSurface': raise _Unread(mat.GetPrim().GetName())
         v, tex, out = _source(sh.GetInput('diffuseColor'))
-        if tex is None: return None, np.asarray((0.18, 0.18, 0.18) if v is None else v, float), None, None
+        if tex is None:
+            v = np.asarray((0.18, 0.18, 0.18) if v is None else v, float)
+            if (mat.GetPrim().GetStage().GetRootLayer().customLayerData or {}).get('pm:diffuseColorSpace') == 'srgb': v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)   # files of PM AutoTwin Studio say so when their plain colors are not linear
+            return None, v, None, None
         kind = tex.GetIdAttr().Get()
         if kind == 'UsdPrimvarReader_float3' and str(_value(tex, 'varname', '')) == 'displayColor': return None
         scale, bias = (np.asarray(_value(tex, k, d), float)[:3] for k, d in (('scale', (1,) * 4), ('bias', (0,) * 4)))

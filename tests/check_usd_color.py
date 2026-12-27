@@ -1,6 +1,6 @@
 """Pictures of USD standard materials are read: the same picture passes, another or a lost picture is found, and a material that cannot be read gives a note, not a warning."""
 import os, sys, tempfile
-import numpy as np
+import numpy as np, trimesh
 from PIL import Image
 from omnimetric import core
 
@@ -32,4 +32,13 @@ for label, b, want in (('same', usd('same'), []), ('UVs per corner', usd('corner
     r = core.evaluate(o, b, render=False); got = [f['code'] for f in r['flags'] if f['level'] != '정보' and 'TEX' in f['code']]
     ok = (set(want) <= set(got)) if want else not got; bad += not ok
     print('ok  ' if ok else 'FAIL', f'{label}: {r["verdict_code"]} {got} (want {want})')
+# a picture next to a plain color, GLB -> USD: the plain color of a USD file is linear unless the file says that it is sRGB
+im = Image.open(os.path.join(d, 'a.png')); sc = trimesh.Scene(); vis = lambda **k: trimesh.visual.TextureVisuals(uv=P[:, :2], material=trimesh.visual.material.PBRMaterial(metallicFactor=0.0, **k))
+sc.add_geometry(trimesh.Trimesh(P, F, visual=vis(baseColorTexture=im), process=False), 'sheet', 'sheet'); sc.add_geometry(trimesh.Trimesh(P + [0, 0, 1], F, visual=vis(baseColorFactor=[55, 55, 55, 255]), process=False), 'plain', 'plain')
+g = os.path.join(d, 'two.glb'); sc.export(g); lin = 55 / 255; enc = 1.055 * lin ** (1 / 2.4) - 0.055
+for label, value, mark, want in (('plain color linear', lin, None, 0), ('plain color sRGB, said in the file', enc, 'srgb', 0), ('plain color that changed', enc, None, 1)):
+    p = usd('two_' + str(len(label))); st = Usd.Stage.Open(p); m = UsdGeom.Mesh.Define(st, '/W/plain'); m.CreatePointsAttr(Vt.Vec3fArray.FromNumpy((P + [0, 0, 1]).astype('f4'))); m.CreateFaceVertexCountsAttr([3] * len(F)); m.CreateFaceVertexIndicesAttr(F.ravel().tolist()); m.CreateSubdivisionSchemeAttr('none')
+    mat = UsdShade.Material.Define(st, '/W/mat2'); s = UsdShade.Shader.Define(st, '/W/mat2/s'); s.CreateIdAttr('UsdPreviewSurface'); s.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set((value,) * 3); mat.CreateSurfaceOutput().ConnectToSource(s.CreateOutput('surface', Sdf.ValueTypeNames.Token)); UsdShade.MaterialBindingAPI.Apply(m.GetPrim()).Bind(mat)
+    if mark: st.GetRootLayer().customLayerData = {'pm:diffuseColorSpace': mark}
+    st.Save(); r = core.evaluate(g, p, render=False); e = r['metrics']['7_texture_visual']['mean_deltaE']; ok = (e > 5) == bool(want); bad += not ok; print('ok  ' if ok else 'FAIL', f'{label}: {r["verdict_code"]}, mean color difference {e:.2f}')
 sys.exit(bool(bad))
