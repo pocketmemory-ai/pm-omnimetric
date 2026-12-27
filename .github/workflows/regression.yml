@@ -43,5 +43,7 @@ jobs:
         run: python tests/check_placements.py
       - name: Pictures of USD standard materials
         run: python tests/check_usd_color.py
+      - name: UVs without a picture are not a lost texture
+        run: python tests/check_uv_without_picture.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

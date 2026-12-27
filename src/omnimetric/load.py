@@ -191,6 +191,13 @@ def _sniff_kind(path):
     if any(l.strip()[:2] in (b'v ', b'f ', b'o ', b'g ') for l in h.splitlines()[:20]): return ('OBJ', '.obj')
     return None
 
+def _stand_in(img):
+    """The small grey picture that trimesh puts in by itself when a file has UVs but no picture. A picture read from a file has a format, so a real grey picture is not taken for it."""
+    if img is None or getattr(img, 'format', None) is not None: return False
+    d = trimesh.visual.material.empty_material().image
+    return d is not None and (img.size, img.mode) == (d.size, d.mode) and img.tobytes() == d.tobytes()
+
+
 def load(path, tmpdir=None):
                                                                                                                        
     if tmpdir: os.makedirs(tmpdir, exist_ok=True)
@@ -347,6 +354,7 @@ def load(path, tmpdir=None):
                 if f is not None: fac = np.asarray(f[:3], float) / (255.0 if np.max(f) > 1 else 1.0)
                 img = getattr(mat, 'baseColorTexture', None)
                 img = img if img is not None else getattr(mat, 'image', None)
+                if _stand_in(img): mat.image = img = None
                 if img is not None and getattr(vis, 'uv', None) is not None and len(vis.uv) == nv:
                     tex = np.asarray(img.convert('RGB'), np.float32) / 255.0; uv = np.asarray(vis.uv, float)
             col = getattr(vis, 'vertex_attributes', {}).get('color') if hasattr(vis, 'vertex_attributes') else None
