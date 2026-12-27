@@ -35,5 +35,7 @@ jobs:
         run: python tests/check_large_edges.py
       - name: The same two files give the same report ID
         run: python tests/check_report_id.py
+      - name: Every command prints its help
+        run: python tests/check_help.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

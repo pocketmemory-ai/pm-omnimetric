@@ -54,6 +54,8 @@ def check(report, orig=None, opt=None):
 
 def main(argv=None):
     a = sys.argv[1:] if argv is None else argv
+    if a[:1] in (['-h'], ['--help']):
+        print(__doc__); return 0
     if len(a) not in (1, 3):
         print(__doc__); return 2
     try:

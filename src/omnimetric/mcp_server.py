@@ -21,7 +21,17 @@ import os
 import subprocess
 import sys
 
-from mcp.server.fastmcp import Context, FastMCP
+def _help():   # works without the optional mcp package; without it the server would wait for input and print nothing
+    if sys.argv[1:2] in (['-h'], ['--help']): print(__doc__); sys.exit(0)
+
+
+if __name__ == "__main__": _help()
+try:
+    from mcp.server.fastmcp import Context, FastMCP
+except ModuleNotFoundError as e:
+    if e.name != "mcp": raise
+    if os.path.basename(sys.argv[0]).startswith("omnimetric-mcp"): _help()
+    raise SystemExit('omnimetric-mcp needs the optional mcp package: pip install "pm-omnimetric[mcp]"')
 from mcp.types import ToolAnnotations
 
 from omnimetric.checkapi import ALLOWED, TIMEOUT, _cmd, _env, check as _check  # noqa: F401  (shared with omnimetric batch)
@@ -202,6 +212,7 @@ def _selftest() -> int:
 
 
 def main():
+    _help()
     if "--selftest" in sys.argv[1:]:
         sys.exit(_selftest())
     mcp.run()
