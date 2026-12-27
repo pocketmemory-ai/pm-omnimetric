@@ -80,6 +80,13 @@ class Cover:
         o = [x for part in _par.rows(one, len(self.bins), size=1) for x in part]
         return np.concatenate([a for a, _ in o]), np.concatenate([b for _, b in o])
 
+    def _groups(self, Q, u, most=10_000_000):
+        """Splits the points so that one group has about `most` candidates at the most (thousands of thin triangles around one place would fill the memory). Every point is measured on its own, so the result is the same."""
+        count = lambda q, r: sum(t.query_ball_point(q, r + rb + 1e-12, workers=-1, return_length=True).astype(np.int64) for t, _, rb in self.bins)
+        if len(Q) < 2 or count(Q[::25], u[::25]).sum() * 25 < most / 4: return [np.arange(len(Q))]
+        g = np.cumsum(count(Q, u)) // most
+        return [np.flatnonzero(g == k) for k in np.unique(g)]
+
     def dist(self, Q, chunk=25000):
         out = np.full(len(Q), np.inf)
         for s0 in range(0, len(Q), chunk):
@@ -92,23 +99,28 @@ class Cover:
             for bi, (_, own, _) in enumerate(self.bins):
                 m = b == bi; own0[m] = own[I[m]]
             T0 = self.V[self.F[own0]]; u = np.minimum(u, pt_tri(q, T0[:, 0], T0[:, 1], T0[:, 2]))
-            row, tri = self._cand(q, u)
-            key = np.unique(row * len(self.F) + tri); row, tri = key // len(self.F), key % len(self.F)
-                                                                                                   
-                                                                          
-            if self.bmin is None: T_ = self.V[self.F]; self.bmin, self.bmax = T_.min(1), T_.max(1); del T_
-            def _keep(s, e):
-                rr, tt = row[s:e], tri[s:e]; p_ = q[rr]
-                bd = np.linalg.norm(np.maximum(np.maximum(self.bmin[tt] - p_, p_ - self.bmax[tt]), 0), axis=1)
-                return bd <= u[rr] * (1 + 1e-9) + 1e-12
-            k_ = np.concatenate(_par.rows(_keep, len(row), size=262144)) if len(row) else np.zeros(0, bool)
-            row, tri = row[k_], tri[k_]
             best = np.full(len(q), np.inf)
-            for c0 in range(0, len(row), 1_000_000):
-                rr, tt = row[c0:c0 + 1_000_000], tri[c0:c0 + 1_000_000]
-                T = self.V[self.F[tt]]; np.minimum.at(best, rr, pt_tri(q[rr], T[:, 0], T[:, 1], T[:, 2]))
+            for g in self._groups(q, u): best[g] = self._nearest(q[g], u[g])
             out[s0:s0 + chunk] = best
         return out
+
+    def _nearest(self, q, u):
+        row, tri = self._cand(q, u)
+        key = np.unique(row * len(self.F) + tri); row, tri = key // len(self.F), key % len(self.F)
+                                                                                               
+                                                                      
+        if self.bmin is None: T_ = self.V[self.F]; self.bmin, self.bmax = T_.min(1), T_.max(1); del T_
+        def _keep(s, e):
+            rr, tt = row[s:e], tri[s:e]; p_ = q[rr]
+            bd = np.linalg.norm(np.maximum(np.maximum(self.bmin[tt] - p_, p_ - self.bmax[tt]), 0), axis=1)
+            return bd <= u[rr] * (1 + 1e-9) + 1e-12
+        k_ = np.concatenate(_par.rows(_keep, len(row), size=262144)) if len(row) else np.zeros(0, bool)
+        row, tri = row[k_], tri[k_]
+        best = np.full(len(q), np.inf)
+        for c0 in range(0, len(row), 1_000_000):
+            rr, tt = row[c0:c0 + 1_000_000], tri[c0:c0 + 1_000_000]
+            T = self.V[self.F[tt]]; np.minimum.at(best, rr, pt_tri(q[rr], T[:, 0], T[:, 1], T[:, 2]))
+        return best
 
 
 def _own_points(V, F, n, seed, max_v=30_000):

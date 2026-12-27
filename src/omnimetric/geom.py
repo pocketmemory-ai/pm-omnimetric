@@ -79,6 +79,7 @@ class Surf:
         if not len(idx): return
         cnt = np.zeros(len(idx), np.int64); wk = -1 if len(idx) > 20000 else 1                                                  
         pre = None
+        if wk == 1 and len(idx) > 1 and sum(int(kd.query_ball_point(P[idx[::25]], d[idx[::25]] + rb + 1e-12, workers=1, return_length=True).sum()) for ids, kd, rb in self.bins) * 25 > 5_000_000: wk = -1   # very many candidates: count them first, then take them in groups (same result)
         if wk == 1:                                                                                                                          
             pre = [kd.query_ball_point(P[idx], d[idx] + rb + 1e-12, workers=1) for ids, kd, rb in self.bins]
             for L_ in pre: cnt += np.fromiter((len(x) for x in L_), np.int64, len(L_))
