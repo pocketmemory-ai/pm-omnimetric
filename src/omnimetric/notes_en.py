@@ -79,7 +79,6 @@ FIXED_EN = {
     '원본엔 꼭짓점 법선이 있는데 결과엔 없음 — 뷰어가 다시 계산(각진·매끈 음영이 원본과 다를 수 있음)':
         'The original has vertex normals but the result does not - the viewer recomputes them (faceted/smooth shading may differ from the original)',
     '원본에 색·텍스처가 없음 → 텍스처 점수 해당 없음(가중치 재분배)': 'The original has no color/texture -> texture score not applicable (weights redistributed)',
-    'CAD 변환 재사용(같은 파일 지문)': 'CAD conversion reused (same file fingerprint)',
     'IFC → 메시(IfcOpenShell, 요소마다 이름 유지) 변환 후 측정': 'IFC -> mesh (IfcOpenShell, element names kept) converted, then measured',
     'FBX → GLB(FBX2glTF) 변환 후 측정': 'FBX -> GLB (FBX2glTF) converted, then measured',
     '정규화 양자화 GLB → 좌표를 풀어(dequantize) 측정': 'Normalized quantized GLB -> measured after dequantizing coordinates',

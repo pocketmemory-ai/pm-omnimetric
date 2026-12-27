@@ -198,7 +198,7 @@ def load(path, tmpdir=None):
     ext = os.path.splitext(path)[1].lower(); notes = []
     if not os.path.exists(path): raise FileNotFoundError(f'파일 없음: {path}')
     if os.path.getsize(path) == 0: raise ValueError('빈 파일(0바이트)')
-    src = path; struct_src = path; ext_in = ext
+    src = path; struct_src = path; ext_in = ext; reused = False
     if ext in CAD_EXT:
         folder.step(path)
         if not os.path.exists(CAD_PY): raise RuntimeError('CAD(STEP·IGES)를 읽는 변환기가 없음(GLB로 바꿔 넣어 주세요)')
@@ -207,8 +207,8 @@ def load(path, tmpdir=None):
                                                                                          
         cache = _cad_cache_dir() or tmpdir; os.makedirs(cache, exist_ok=True)
         out = os.path.join(cache, _sha1(path) + '_5e-5_5_m.glb')
-        if os.path.exists(out): notes.append('CAD 변환 재사용(같은 파일 지문)')
-        else:
+        reused = os.path.exists(out)   # shown under 'run', so that the report ID stays the same
+        if not reused:
             tmp_out = out + f'.{os.getpid()}.part.glb'                                                       
             subprocess.run([CAD_PY, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cad_step2glb.py'), path, tmp_out, '0.00005', '5', out[:-4] + '.props.json'], capture_output=True, timeout=1800)
             if os.path.exists(tmp_out):
@@ -358,6 +358,7 @@ def load(path, tmpdir=None):
     m.struct_src = struct_src; m.MAT = MAT; m.HUV = np.array(HUV, bool); m.VN = np.vstack(VN); m.HVN = np.array(HVN, bool)
     m.chains = None if ext in ('.stl', '.ply') else CH                               
     m.unit_m = 1.0 if ext in ('.glb', '.gltf') else None                                                                          
+    m.cad_reused = reused
     if ext_in in CAD_EXT or ext_in == '.ifc': m.unit_authored = True   # 0.2.1: STEP/IGES/IFC are converted to metres from their own unit; a user unit must not rescale them
     m.names = None if ext in ('.stl', '.ply') else NM                                                             
     m.nF_unique = int(sum(uniq.values()))

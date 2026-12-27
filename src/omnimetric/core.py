@@ -769,6 +769,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         hd = byp['max']
         own_ = np.flatnonzero(byp['_ia'][fia] == byp['_a'])   # 부품 표(표시용)에도 같은 값
         if len(own_): dab_show = dab.copy(); dab_show[own_[np.argmin(np.linalg.norm(Pa[own_] - np.asarray(byp['point']), axis=1))]] = hd
+    byp_sec = byp.pop('sec', None) if byp else None   # a running time belongs in 'run', not in the result the report ID is made from
     if byp: [byp.pop(k_, None) for k_ in ('_chk', '_a', '_ia')]
     if byp and byp['part'] and byp['agree'] and byp['max'] >= 0.99 * hd and (byp['larger'] or (tolr and tolr['verdict'] == '불합격')):
         f_ = lambda x: f'{x:.4g}' if unit_m is None else f'{1000 * x * unit_m:.3f} mm'
@@ -958,7 +959,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         inputs=dict(original=dict(path=orig, sha1=A.sha1, tris=int(len(Fa)), tris_file=int(getattr(A, 'nF_file', len(Fa))), tris_unique=getattr(A, 'nF_unique', None), parts=A.parts, open_edges=Oa, diag=diag, color=A.has_color, texture=A.has_texture),
                     optimized=dict(path=opt, sha1=B.sha1, tris=int(len(Fb)), tris_file=int(getattr(B, 'nF_file', len(Fb))), tris_unique=getattr(B, 'nF_unique', None), parts=B.parts, open_edges=Ob, diag=dB, color=B.has_color, texture=B.has_texture),
                     tri_reduction_pct=100 * (1 - len(Fb) / len(Fa)), reduction=_reduction(A, Fa, B, Fb, orig, opt), studio_tol=studio_tol),
-        run=dict(samples=n, seed=G.SEED, sec=round(time.time() - t0, 1), certify_sec=None if not cert else cert['sec'], python=platform.python_version(),
+        run=dict(samples=n, seed=G.SEED, sec=round(time.time() - t0, 1), certify_sec=None if not cert else cert['sec'], by_part_sec=byp_sec, cad_reused=[bool(getattr(m_, 'cad_reused', False)) for m_ in (A, B)], python=platform.python_version(),
                  input_check=[round(float(A.V.sum()), 6), round(float(B.V.sum()), 6), int(len(Fa)), int(len(Fb))] + ichk),                                               
         _imgs=imgs, _err=dict(Pa=Pa, dab=dab_show, diag=diag, VA=A.V, FA=Fa, VB=B.V, FB=Fb, La=La, comp=loc['comp'], max_pts=max_pts, keepA=keepA,
                    sev=np.maximum(ea / 0.02, np.where(dab > 0.0005 * diag, dab / (0.5 * local), 0))))

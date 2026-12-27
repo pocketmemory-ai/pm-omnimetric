@@ -7,6 +7,7 @@ Package version (pip) · engine version (shown in every report). Newest first.
 - **Files outside the folder of a model are not read.** A USD, glTF, OBJ, DAE or STEP file can point to other files. When it points to a file outside its own folder (or on a network share), the check now stops with exit code 2 and names that file, instead of reading it. Files next to the model and in its subfolders work as before. For FBX read with the FBX SDK, pictures outside the folder are skipped. If a project you trust keeps its files in another folder, add `--allow-outside` or set `OMNIMETRIC_ALLOW_OUTSIDE=1` (for `gate`, `batch` and the MCP server).
 - Overlapping faces: faces that were already doubled in the original are no longer reported as new when the other faces were reduced. Before, the same few doubled faces became a larger share of the smaller result and gave a false `DUPLICATE` warning and a "review". Newly doubled faces are still found.
 - Edge counts are exact on meshes with more than about 65,000 points. Before, a few edges out of half a million could be counted together.
+- **The report ID is the same again when the same two files are checked twice.** Since 0.2.5 a running time was part of the result the ID is made from, so the ID could change from run to run. Reusing a converted STEP file changed it too. Both are now under `run` (`by_part_sec`, `cad_reused`). Verdicts and scores are not affected.
 
 ## 0.2.6 — missing parts and BIM properties are named (2026-12-24) · engine 2.9.9-rd34
 
