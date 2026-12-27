@@ -345,7 +345,8 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     dots = np.einsum('ij,ij->i', Na, nab)
     wv = wa * vis if vis.any() else wa
     (Fa_u, Fwa_u, dup_a), (Fb_u, Fwb_u, dup_b), (flip_a, flip_b), Vwa, Vwb, eia, eib, nm_ab = mesh_bg.get('m') if mesh_bg is not None else _mesh_pre()
-    if dup_b - dup_a > 0.005: flags.append(dict(level='주의', code='DUPLICATE', msg=f'같은 자리에 겹친 중복 면 {100 * (dup_b - dup_a):.1f}% — 깜빡임·용량 낭비 원인'))
+    dup_new = min(dup_b - dup_a, ((len(Fb) - len(Fb_u)) - (len(Fa) - len(Fa_u))) / max(len(Fb), 1))   # doubled faces the original already had are not new, even when the other faces were reduced
+    if dup_new > 0.005: flags.append(dict(level='주의', code='DUPLICATE', msg=f'같은 자리에 겹친 중복 면 {100 * dup_new:.1f}% — 깜빡임·용량 낭비 원인'))
     flip = max(0.0, flip_b - flip_a)                                     
     local0 = np.minimum(loc['thick'], loc['comp_diag'])
                                                                                  
