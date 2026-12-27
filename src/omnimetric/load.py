@@ -4,7 +4,7 @@ FBX는 FBX SDK(fbx 모듈)로 바로 읽음(fbx_sdk.py) — 없으면 FBX2glTF �
 import os, sys, subprocess, tempfile, hashlib, json
 from dataclasses import dataclass, field
 import numpy as np, trimesh
-from . import folder
+from . import folder, placed
 
                                                                        
 CAD_PY = os.environ.get('OM2_CAD_PY') or sys.executable
@@ -43,24 +43,22 @@ def _from_usd(path, tmpdir):
     Nc, any_fv = [], False   # RND-OM-1: 삼각형 모서리마다의 법선(faceVarying) — 꼭짓점 하나로 평균 내면 각진 상자 음영이 45°쯤 기운 것으로 읽힘
     has_c = False
     uniq = {}; PN, PI = [], []   # I-257: 부품 이름(메시, 윗단)과 면마다의 부품 번호 — 부품끼리 재기에만 씀(점수·구조 비교에는 안 씀)
-    for p in st.Traverse():                                       
-        pass
-    it = iter(Usd.PrimRange(st.GetPseudoRoot(), Usd.TraverseInstanceProxies()))
-    for p in it:
-        if not p.IsA(UsdGeom.Mesh): continue
-        im = UsdGeom.Imageable(p)
-        if im.ComputeVisibility() == UsdGeom.Tokens.invisible: continue
+    split = {}; total = 0
+    for p, M, is_placed in placed.usd_meshes(st, cache):
         m = UsdGeom.Mesh(p)
         pts = m.GetPointsAttr().Get(); cnt = m.GetFaceVertexCountsAttr().Get(); idx = m.GetFaceVertexIndicesAttr().Get()
         if not pts or not cnt: continue
         pts = np.asarray(pts, np.float64); cnt = np.asarray(cnt); idx = np.asarray(idx)
-        M = np.asarray(cache.GetLocalToWorldTransform(p), np.float64)           
+        M = np.asarray(M, np.float64)           
         pts = (np.c_[pts, np.ones(len(pts))] @ M)[:, :3]
         cor, s = [], 0
-        for c in cnt:                                             
+        for c in cnt if p.GetPath() not in split else ():   # a placed part comes many times: its polygons are split once
             for k in range(1, c - 1): cor.append((s, s + k, s + k + 1))
             s += c
-        cor = np.asarray(cor, np.int64).reshape(-1, 3); tris = idx[cor].astype(np.int64)
+        cor = split.setdefault(p.GetPath(), np.asarray(cor, np.int64).reshape(-1, 3))
+        total += len(cor) * is_placed
+        if total > placed.MAX_FACES: placed.too_many(placed.MAX_FACES)
+        tris = idx[cor].astype(np.int64)
         uniq[str(p.GetPrimInPrototype().GetPath()) if p.IsInstanceProxy() else str(p.GetPath())] = int(len(tris))
         Vs.append(pts); Fs.append(tris + off); off += len(pts); parts += 1
         PN.append((p.GetName(), p.GetParent().GetName() or p.GetName())); PI.append(np.full(len(tris), len(PN) - 1))
@@ -295,10 +293,15 @@ def load(path, tmpdir=None):
                 src = out; struct_src = out; notes.append('정규화 양자화 GLB → 좌표를 풀어(dequantize) 측정')
             else:
                 notes.append('양자화 GLB(KHR_mesh_quantization) — 좌표 복원 후 측정')
+        if placed.GLB_EXT in js.get('extensionsUsed', []):
+            with open(src, 'rb') as fh: fh.seek(12); js = _j.loads(fh.read(struct.unpack('<II', fh.read(8))[0]))   # src may be a decompressed copy by now
+            out = os.path.join(tmpdir, 'placed_' + os.path.basename(src))
+            if placed.expand_glb(src, out, js): src = out; struct_src = out
     if ext == '.gltf':
         try: js = json.load(open(src, encoding='utf-8'))
         except ValueError: js = {}   # the reader below says what is wrong with it
         folder.gltf(js, path)
+        if placed.GLB_EXT in js.get('extensionsUsed', []): raise ValueError('자리 배열로 놓인 부품(EXT_mesh_gpu_instancing)은 GLB에서만 읽음 — GLB 하나로 저장해 넣어 주세요')
     try: sc = load_scene(src)
     except folder.Outside: raise
     except Exception as e:

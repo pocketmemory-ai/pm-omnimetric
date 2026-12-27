@@ -39,5 +39,7 @@ jobs:
         run: python tests/check_help.py
       - name: Progress lines stay on stderr
         run: python tests/check_progress.py
+      - name: Parts placed by an array of positions
+        run: python tests/check_placements.py
       - name: SKILL.md copies match
         run: python tests/check_skill_copy.py

@@ -124,6 +124,9 @@ ERR_EN = [  # 공개판 화면 출력용 오류 문장 영어표(엔진 오류 2
  (r'^pm_constants\.json 없음.*$', 'pm_constants.json not found - set PM_CONSTANTS or reinstall the package'),
  (r'^--lang 은 ko,en,ja 중에서: (.*)$', r'--lang must be ko, en or ja: \1'),
  (r'^(.*) 이\(가\) 자기 폴더 밖의 파일을 가리켜서 읽지 않음: (.*) — 필요한 파일을.*$', r'\1 points to files outside its own folder, so it was not read: \2. Put the files it needs in the same folder, or run again with --allow-outside if you trust the file'),
+ (r'^자리 배열로 놓인 부품을 읽지 못함: (.*)$', r'Could not read the parts placed by an array of positions: \1'),
+ (r'^자리 배열로 놓인 부품을 모두 펴면 면이 ([\d,]+)개를 넘어.*$', r'The parts placed by arrays of positions come to more than \1 faces, which is too many to measure - please split the file'),
+ (r'^자리 배열로 놓인 부품\(EXT_mesh_gpu_instancing\)은.*$', 'Parts placed with EXT_mesh_gpu_instancing are read from GLB only - save the model as one GLB file'),
  (r'^인자 오류\(종료 코드 (\d+)\)$', r'Argument error (exit code \1)'),
 ]
 

@@ -55,7 +55,7 @@ def _from_usd(p):
     prims = [x for x in Usd.PrimRange(st.GetPseudoRoot(), Usd.TraverseInstanceProxies()) if x.GetPath() != '/']                                              
     for x in prims:
         if x.IsInstance(): proto[str(x.GetPrototype().GetPath())] += 1
-    for x in prims:
+    def node(x):
         is_mesh = x.IsA(UsdGeom.Mesh) or (x.IsInstance() and not any(c.IsA(UsdGeom.Mesh) for c in Usd.PrimRange(x, Usd.TraverseInstanceProxies())))
         mat = UsdShade.MaterialBindingAPI(x).ComputeBoundMaterial()[0] if is_mesh else None
         attrs = {(('extras:' + a.GetDisplayName()) if a.GetName().startswith('extras:') and a.GetDisplayName() else a.GetName()): str(a.Get())
@@ -75,11 +75,12 @@ def _from_usd(p):
                                                                                                               
         cont_ = attrs.get('ifc:container:name') or attrs.get('ifc:container:ifcClass')
         ifc_mats = list(x.GetAttribute('ifc:materials').Get() or []) if x.HasAttribute('ifc:materials') else []
-        out.append(dict(name=_orig_name(x), parent=cont_ if cont_ else _orig_name(x.GetParent()) if x.GetParent() and str(x.GetParent().GetPath()) != '/' else None,
+        return dict(name=_orig_name(x), parent=cont_ if cont_ else _orig_name(x.GetParent()) if x.GetParent() and str(x.GetParent().GetPath()) != '/' else None,
                         mesh=is_mesh, uv=x.IsA(UsdGeom.Mesh) and any(pv.GetPrimvarName() in ('st', 'UVMap', 'st0') for pv in UsdGeom.PrimvarsAPI(x).GetPrimvars()),
                         materials=([_orig_name(mat.GetPrim())] if mat else []) + sorted(set(ifc_mats)), attrs=attrs, bim=bim,
-                        instanced=x.IsInstance() and proto[str(x.GetPrototype().GetPath())] > 1))
-    return out
+                        instanced=x.IsInstance() and proto[str(x.GetPrototype().GetPath())] > 1)
+    from . import placed
+    return placed.usd_nodes(prims, node)
 
 
 def _from_ifc(p):
