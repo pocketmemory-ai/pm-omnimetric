@@ -335,7 +335,8 @@ For the checks in this package, yes. Studio runs a few more checks, so for some 
   - two identical parts lying on top of each other;
   - edges that were cut off or rounded;
   - a step or shoulder that moved along its part;
-  - a ring of bolt holes that was turned.
+  - a ring of bolt holes that was turned;
+  - a shallow dent: a few millimetres on a large part can stay a pass. The line "Largest difference from the original" below the verdict gives its size and, where part names match, its part.
 - A different number of parts is reported for information only. It becomes a warning only when the number more than doubles or drops below half. Read it as a hint to look, not as a check that every part is right.
 - A few checks that PM AutoTwin Studio runs are not in this package (see above).
 - The largest difference is measured part against the same part only when part names match in both files. Without matching names it uses the nearest surface of the whole model, so a part that sits very close (a bolt in a hole) can make a change look smaller. Results of 0.2.3 and earlier always used the whole model.
