@@ -250,14 +250,13 @@ def _by_product(A, B):
     return [dict(n, nameless=(n['name'] or '').startswith('=>['), name=n.get('product') or n['name'], parent=n.get('up_product') or n['parent']) for n in A]
 
 
-def _nameless_owner(A, mB):
-    """[(part, material)] of the original. A STEP part without a name gets '=>[0:1:1:6]' from the reader and its bodies have their own names in the result,
-    so its materials can never match by part name. Match those by material name, only with result parts that no named original part claims."""
+def _material_rows(A, mB):
+    """([(part, material)] of the original to compare, number not checked). A STEP part without a name gets '=>[0:1:1:6]' from the reader while its bodies have
+    their own names in the result, so which body has which material cannot be told. Those rows are left out and counted, unless the material is nowhere in the result: then it is lost."""
     rows = [(_mat_owner(n), m, bool(n.get('nameless') or re.fullmatch(r'=>\[[\d:]+\]', n['name'] or ''))) for n in A for m in n['materials']]
-    named, by = {o for o, _, x in rows if not x}, {}
-    for o, m in mB:
-        if o not in named: by.setdefault(m, []).append(o)
-    return [(by[m].pop(), m) if x and by.get(m) else (o, m) for o, m, x in rows]
+    have = {m for _, m in mB}
+    keep = [(o, m) for o, m, x in rows if not x or m not in have]
+    return keep, len(rows) - len(keep)
 
 
 def compare(A, B):
@@ -285,7 +284,7 @@ def compare(A, B):
     tool_meta = sum(_is_tool_meta(n, k, v) for n in A for k, v in n['attrs'].items())
     uA, uB = _uv_parts(A), _uv_parts(B)
     mB = [(_mat_owner(n), m) for n in B for m in n['materials']]
-    mA = _nameless_owner(A, mB)
+    mA, mat_open = _material_rows(A, mB)
     iA = sum(n['instanced'] for n in A); iB = sum(n['instanced'] for n in B)
     items = dict(
         names=dict(keep=_ms(nA, nB), orig=len(nA), result=len(nB)),
@@ -301,7 +300,7 @@ def compare(A, B):
     gone = Counter(x for x in aA if x[1].startswith('pset:')) - Counter(aB)
     bval = {(o, k): v for o, k, v in aB if k.startswith('pset:')}; nm = {_owner(n): n['name'] for n in A}
     pset_diff = dict(n=sum(gone.values()), ex=[dict(el=nm.get(o, o), id=o, key=k[5:], orig=v, result=bval.get((o, k))) for (o, k, v) in sorted(gone)[:20]])
-    return dict(score=score, items=items, tool_meta_excluded=tool_meta, pset_diff=pset_diff, pset_absent=pset_absent, elements_gone=gone_el[:200], elements_gone_n=len(gone_el), **({'root_renamed': root_renamed} if root_renamed else {}), method='가중 평균(이름·계층 3, 속성 2, UV·재질·인스턴스 1, 원본 10개 미만이면 개수 비율만큼 가볍게)', parts=[part_count(A), part_count(B)], parts_raw=[sum(n['mesh'] for n in A), sum(n['mesh'] for n in B)], nodes=[len(A), len(B)])
+    return dict(score=score, items=items, tool_meta_excluded=tool_meta, pset_diff=pset_diff, pset_absent=pset_absent, materials_unchecked=mat_open, elements_gone=gone_el[:200], elements_gone_n=len(gone_el), **({'root_renamed': root_renamed} if root_renamed else {}), method='가중 평균(이름·계층 3, 속성 2, UV·재질·인스턴스 1, 원본 10개 미만이면 개수 비율만큼 가볍게)', parts=[part_count(A), part_count(B)], parts_raw=[sum(n['mesh'] for n in A), sum(n['mesh'] for n in B)], nodes=[len(A), len(B)])
 
 
 def _uv_parts(nodes):

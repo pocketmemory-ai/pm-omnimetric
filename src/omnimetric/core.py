@@ -850,6 +850,11 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         flags.append(dict(level='정보', code='ATTR_VALUE', args=dict(n=ab_), msg=f'원본의 BIM 속성 값 {ab_:,}개가 결과 파일에 없음 — 점수에는 넣지 않음',
                           msgs=dict(en=f'{ab_:,} BIM property value(s) of the original are not in the result file; the score does not count them',
                                     ja=f'原本のBIM属性値 {ab_:,}件が結果ファイルにありません（点数には含めません）')))
+    mo_ = (st_cmp or {}).get('materials_unchecked') or 0
+    if info and mo_:
+        flags.append(dict(level='정보', code='STRUCTURE', args=dict(n=mo_), msg=f'원본 STEP에 이름이 없는 부품의 재질 {mo_:,}개는 어느 몸통의 것인지 확인하지 못함 — 점수에는 넣지 않음',
+                          msgs=dict(en=f'{mo_:,} material(s) on parts with no name in the STEP original could not be checked body by body; the score does not count them',
+                                    ja=f'原本のSTEPで名前のない部品のマテリアル {mo_:,}件は、どのボディのものか確認できませんでした（点数には含めません）')))
     if info_r and info_r['score'] is not None:
         sc_i = info_r['score']; info_r['verdict'] = '합격' if sc_i >= 95 else ('검토' if sc_i >= 80 else '불합격')
         low = [k for k, v in info_r['items'].items() if v['keep'] is not None and v['keep'] < 0.95]
