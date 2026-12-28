@@ -52,7 +52,7 @@ def _from_gltf(p):
                         mesh=m is not None, uv=any('TEXCOORD_0' in p_.get('attributes', {}) for p_ in prims),
                         materials=sorted({mats[p_['material']].get('name', f'mat{p_["material"]}') for p_ in prims if 'material' in p_ and p_['material'] < len(mats)}),
                         attrs={k: (v if isinstance(v, str) else json.dumps(v, sort_keys=True)) for k, v in {**(n.get('extras') or {}), **((m or {}).get('extras') or {})}.items()},
-                        instanced=m is not None and use[n['mesh']] > 1))
+                        product=n.get('product'), up_product=nodes[parent[i]].get('product') if i in parent else None, instanced=m is not None and use[n['mesh']] > 1))
     return out
 
 
@@ -242,10 +242,19 @@ ITEM_W = dict(names=3.0, hierarchy=3.0, attributes=2.0, uv=1.0, materials=1.0, i
 FEW_N = 10
 
 
+def _by_product(A, B):
+    """STEP parts have a placement name (often only a number) and a part name. When the result uses the part names, read the original by them too."""
+    have = Counter(norm(n['name']) for n in B); al = [n for n in A if n.get('product')]
+    hit = lambda k: sum(min(v, have[x]) for x, v in Counter(norm(n[k]) for n in al).items())
+    if not al or hit('product') <= hit('name'): return A
+    return [dict(n, name=n.get('product') or n['name'], parent=n.get('up_product') or n['parent']) for n in A]
+
+
 def compare(A, B):
     """A=원본, B=결과 구조 → 항목별 유지율(0~1, 원본에 없으면 None)과 원본·결과 수."""
     if A is None: return None
     if B is None: B = []
+    A = _by_product(A, B)
     root_a = {n['name'] for n in A if n['parent'] is None}
     root_b = {n['name'] for n in B if n['parent'] is None}
     root_renamed = None
