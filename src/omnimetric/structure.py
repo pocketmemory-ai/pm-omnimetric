@@ -36,9 +36,16 @@ def _from_gltf(p):
     parent = {}
     for i, n in enumerate(nodes):
         for c in n.get('children', []): parent[c] = i
-    use = Counter(n['mesh'] for n in nodes if 'mesh' in n)
+    sc = g.get('scenes') or []; k = g.get('scene', 0); on = set(range(len(nodes)))   # nodes that no scene shows are leftovers of an editor, not parts
+    if k < len(sc) and sc[k].get('nodes'):
+        on, todo = set(), list(sc[k]['nodes'])
+        while todo:
+            i = todo.pop()
+            if i not in on and i < len(nodes): on.add(i); todo += nodes[i].get('children', [])
+    use = Counter(n['mesh'] for i, n in enumerate(nodes) if 'mesh' in n and i in on)
     out = []
     for i, n in enumerate(nodes):
+        if i not in on: continue
         m = meshes[n['mesh']] if 'mesh' in n and n['mesh'] < len(meshes) else None
         prims = m['primitives'] if m else []
         out.append(dict(name=n.get('name') or (m or {}).get('name') or '', parent=nodes[parent[i]].get('name', '') if i in parent else None,

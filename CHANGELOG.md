@@ -26,6 +26,12 @@ The six bundled example cases give the same verdicts and scores as in 0.2.6. Thi
 - Reports: the overall score on the first page is one line at the left ("90.16 / 100") on wide screens too.
 - The note about the largest error no longer says "measured over the whole surface without gaps". It is the largest distance that was measured; the true maximum can be a little larger. The number is the same.
 - Reports: the first picture shows the model standing upright, seen from above at an angle. Before, a table or a machine could lie on its side. Scores do not use this picture.
+- The largest difference is right on models with thousands of long thin triangles. The fast search can give a much too large distance there, and only a fixed number of points was measured again, so a wrong large value could stay on top. Now the points are measured again until every point that could be the largest is exact.
+- IFC files with map coordinates (hundreds of kilometres from the origin) are read without moving points by millimetres or centimetres.
+- USD files: a missing part is named, as it already was for GLB. A missing part made of several separate shapes (a rack with posts and shelves) is counted as one part.
+- GLB: parts that the shown scene does not use (leftovers of an editor) are no longer counted as parts of the model.
+- The largest difference is also written on the first page of the report, below the verdict.
+- The robot cell examples (and `--demo`) stand upright in GLB viewers. Their geometry is unchanged.
 - README: the limits name the kinds of changes this version can miss. Reports: "part count" in the list of measured items is marked "for information", because a different number of parts alone does not change the verdict (only more than double or less than half gives a warning).
 
 ## 0.2.6 — missing parts and BIM properties are named (2026-12-24) · engine 2.9.9-rd34

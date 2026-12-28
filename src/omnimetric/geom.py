@@ -71,12 +71,27 @@ class Surf:
             for l_ in np.unique(lv):
                 ids = np.where(lv == l_)[0]; self.bins.append((ids, cKDTree(cen[ids]), float(rad[ids].max())))
 
-    def exact(self, P, idx, d, pid, bary, chunk=2_000_000):
+    def settle(self, P, d, pid, bary, first, window=EXACT, skip=None):
+        """Measures the farthest points again in float64 until every point that could be the largest is exact, however many rounds that takes.
+        The fast query can give far too long distances near thin triangles; with thousands of such points a fixed number of rounds left some of them on top.
+        first = points of the first round, window = points of the rounds after it (doubled from the sixth on), skip = points that do not count."""
+        done = np.zeros(len(d), bool); rough = np.zeros(len(d), bool); n = first; turn = 0
+        while True:
+            dd = d if skip is None else np.where(skip, 0.0, d)
+            k = _par.topk(dd, n); k = k[~done[k] & (dd[k] > 0)]; top = _par.topk(dd, EXACT)
+            k = np.union1d(k, top[rough[top] & (dd[top] > 0)]); w = _par.topk(dd, window)
+            if turn and not ((~done[w] | rough[w] & np.isin(w, top)) & (dd[w] > 0)).any(): break   # everything that could be the largest is exact
+            if not len(k): break
+            rest = self.exact(P, k, d, pid, bary, top=top); done[k] = True; rough[k] = False; rough[rest] = True
+            turn += 1; n = window if turn < 6 else min(2 * n, len(d))
+
+    def exact(self, P, idx, d, pid, bary, chunk=2_000_000, top=None):
         """idx 점들의 정확 최근접(완전 탐색과 같은 답, 2.8). 후보 = 지금 거리 d 안에 들 수 있는 삼각형만
         (반지름 묶음별 KD-트리 → 상자 거리 ≤ d로 한 번 더 거름). 같은 거리면 번호가 작은 삼각형(옛 방식과 같음)."""
         import trimesh
         self._index()
-        if not len(idx): return
+        rough = np.zeros(0, np.int64)   # points measured only by the approximate way of _heavy
+        if not len(idx): return rough
         cnt = np.zeros(len(idx), np.int64); wk = -1 if len(idx) > 20000 else 1                                                  
         pre = None
         if wk == 1 and len(idx) > 1 and sum(int(kd.query_ball_point(P[idx[::25]], d[idx[::25]] + rb + 1e-12, workers=1, return_length=True).sum()) for ids, kd, rb in self.bins) * 25 > 5_000_000: wk = -1   # very many candidates: count them first, then take them in groups (same result)
@@ -87,8 +102,8 @@ class Surf:
             for ids, kd, rb in self.bins: cnt += kd.query_ball_point(P[idx], d[idx] + rb + 1e-12, workers=wk, return_length=True)
         light = cnt <= HEAVY; pos = np.nonzero(light)[0]
         heavy = idx[~light]; idx = idx[light]                                                          
-        if len(heavy): self._heavy(P, heavy, d, pid, bary)
-        if not len(idx): return
+        if len(heavy): rough = self._heavy(P, heavy, d, pid, bary, top)
+        if not len(idx): return rough
         PT, TR = [], []
         grp = np.cumsum(cnt[light]) // chunk                                         
         for g_ in np.unique(grp):
@@ -101,9 +116,9 @@ class Surf:
             pts, tri = np.concatenate(pts), np.concatenate(tri)
             p_ = P[pts]; bd = np.linalg.norm(np.maximum(np.maximum(self.bmin[tri] - p_, p_ - self.bmax[tri]), 0), axis=1)
             k = bd <= d[pts] + 1e-12; PT.append(pts[k]); TR.append(tri[k])
-        if not PT: return
+        if not PT: return rough
         pts, tri = np.concatenate(PT), np.concatenate(TR)
-        if not len(pts): return
+        if not len(pts): return rough
         dd = np.empty(len(pts)); Q = np.empty((len(pts), 3))
         for s0 in range(0, len(pts), chunk):
             sl = slice(s0, s0 + chunk); T_ = self.V[self.F[tri[sl]]]
@@ -114,11 +129,12 @@ class Surf:
         if better.any():
             bp, bt, bq = bp[better], bt[better], bq[better]
             d[bp] = bdd[better]; pid[bp] = bt; bary[bp] = trimesh.triangles.points_to_barycentric(self.V[self.F[bt]], bq)
+        return rough
 
-    def _heavy(self, P, idx, d, pid, bary):
+    def _heavy(self, P, idx, d, pid, bary, top=None):
         """후보가 많은 점: 맨 위(EXACT 안)는 점마다 상자 거리로 거른 완전 탐색(2.7.1 방식), 나머지는 trimesh(2.6.1 방식)."""
         import trimesh
-        top = set(_par.topk(d, EXACT).tolist())
+        top = set((_par.topk(d, EXACT) if top is None else top).tolist())
         rest = np.array([i for i in idx if i not in top], np.int64)
         if len(rest):
             if self.tm is None: self.tm = trimesh.Trimesh(self.V, self.F, process=False)
@@ -130,6 +146,7 @@ class Surf:
             if len(c):
                 T_ = self.V[self.F[c]]; q = closest_pt_tri(np.repeat(p[None], len(c), 0), T_[:, 0], T_[:, 1], T_[:, 2]); dd = np.linalg.norm(q - p, axis=1); k = int(np.argmin(dd))
                 if dd[k] < d[i] - 1e-12: d[i] = dd[k]; pid[i] = c[k]; bary[i] = trimesh.triangles.points_to_barycentric(self.V[self.F[c[k]]][None], q[k][None])[0]
+        return rest
 
     def closest(self, P, full=False, exact=None):
         r = self.sc.compute_closest_points(o3d.core.Tensor(P.astype(np.float32)))
@@ -142,12 +159,7 @@ class Surf:
                                                              
                                                                                  
         if (self.exact_ok if exact is None else exact) and len(self.F) and len(d):
-            done = np.zeros(len(d), bool)
-            k = _par.topk(d, REFINE); k = k[d[k] > 0]                                           
-            for _ in range(5):
-                if len(k): self.exact(P, k, d, pid, bary); done[k] = True
-                top = _par.topk(d, EXACT); k = top[~done[top] & (d[top] > 0)]
-                if not len(k): break
+            self.settle(P, d, pid, bary, REFINE)
         if not full: return d, self.N[pid]
         return d, self.N[pid], pid, bary
 

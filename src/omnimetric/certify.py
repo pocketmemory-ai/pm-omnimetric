@@ -63,11 +63,7 @@ def _pid(S, P, top=256):
     - 하한은 '실제로 있는 거리'여야 함 → 하한이 될 수 있는 맨 위 점들만 정확하면 됨(정밀 보정 뒤 맨 위가 바뀌면 다시).
     - Open3D가 거리를 작게 낸 점은 하한을 낮출 뿐 틀리게 하지 않음. 후보 삼각형(pid)이 조금 틀려도 상한은 여전히 맞음(어떤 삼각형이든 상한 성립)."""
     d, _, pid, bary = S.closest(P, full=True, exact=False)
-    done = np.zeros(len(d), bool)
-    for _ in range(6):
-        k = _par.topk(d, top); k = k[~done[k] & (d[k] > 0)]                                           
-        if not len(k): break
-        S.exact(P, k, d, pid, bary); done[k] = True
+    S.settle(P, d, pid, bary, top, window=top)
     return d, pid
 
 

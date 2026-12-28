@@ -135,7 +135,8 @@ def _ifc_to_glb(path, out):
             V = V[:, [0, 2, 1]] * np.array([1.0, 1.0, -1.0])   # IFC 는 Z 위 → 다른 형식(GLB·USD Y 위로 맞춤)과 같은 Y 위로(빠진 축 바꿈으로 IFC↔USD 거짓 불합격)
             if len(F) and sh.type not in ('IfcSpace', 'IfcOpeningElement'):   # 방 부피·구멍 자리는 실제 형상이 아님(변환기도 숨김)
                 nm = (el.Name or el.is_a()) if el else sh.type
-                sc.add_geometry(trimesh.Trimesh(V, F, process=False), node_name=f'{nm}#{sh.guid}', geom_name=sh.guid)
+                T = np.eye(4); T[:3, 3] = np.round(V.mean(0))   # GLB keeps points in 32 bits: with map coordinates (hundreds of kilometres) they would move by centimetres, so the large part goes into the node
+                sc.add_geometry(trimesh.Trimesh(V - T[:3, 3], F, process=False), node_name=f'{nm}#{sh.guid}', geom_name=sh.guid, transform=T)
             if not it.next(): break
     if not sc.geometry: raise ValueError('IFC에 형상이 없음')
     sc.export(out)

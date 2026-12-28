@@ -247,13 +247,8 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         if preset != 'simulation':
                                                                                                          
                                                           
-            k_ = _par.topk(np.where(hid, 0.0, dab), G.REFINE); k_ = k_[(~hid[k_]) & (dab[k_] > 0)]
-            if len(k_) and SB.exact_ok:
-                done_ = np.zeros(len(dab), bool)
-                for _ in range(5):
-                    SB.exact(Pa, k_, dab, pidb, byab); done_[k_] = True
-                    top_ = _par.topk(np.where(hid, 0.0, dab), G.EXACT); k_ = top_[~done_[top_] & ~hid[top_] & (dab[top_] > 0)]
-                    if not len(k_): break
+            if SB.exact_ok:
+                SB.settle(Pa, dab, pidb, byab, G.REFINE, skip=hid)
                 nab = SB.N[pidb]
             wa = wa * ~hid; dab = np.where(hid, 0.0, dab)
             wb = wa[nn]
