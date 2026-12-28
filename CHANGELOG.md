@@ -2,7 +2,7 @@
 
 Package version (pip) · engine version (shown in every report). Newest first.
 
-## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-28) · engine 2.9.9-rd36
+## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-29) · engine 2.9.9-rd36
 
 The six bundled example cases give the same verdicts and scores as in 0.2.6. This version removes false findings and reads more of what is in the files. One limit is stricter (next line). It does not look for more kinds of changes than 0.2.6: see "Limits" in the README for what a pass does not rule out.
 

@@ -346,6 +346,7 @@ For the checks in this package, yes, when both use the same engine version (it i
 - A different number of parts is reported for information only. It becomes a warning only when the number more than doubles or drops below half. Read it as a hint to look, not as a check that every part is right.
 - A few checks that PM AutoTwin Studio runs are not in this package (see above).
 - The largest difference is measured part against the same part only when part names match in both files. Without matching names it uses the nearest surface of the whole model, so a part that sits very close (a bolt in a hole) can make a change look smaller. Results of 0.2.3 and earlier always used the whole model.
+- Identical parts whose numbers changed (for example `Tube_1` and `Tube_2` got each other's number) can be measured as if they had moved. If the largest difference is about the distance to an identical part next to it, check the names first.
 - A model that has only plain material colors (no picture, no vertex colors or `displayColor`) is not checked for color. Added color is not reported when the original has none.
 - Large originals are slow: 10 minutes or more above 3 million faces with thousands of parts.
 - The browser demo reads GLB, glTF, OBJ, STL and PLY up to 50 MB. USD, IFC and STEP need the installed package.
