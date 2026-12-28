@@ -125,28 +125,38 @@ def _from_glb_ifcnames(p):
     return out
 
 
-def _from_obj(p):
-                                                                                                           
-    o, g = [], []
+def _from_obj(p, detail=False):
+    """OBJ: object names ('o'), or group names ('g') when there is no object line. detail: also the materials ('usemtl') and whether faces carry UVs."""
+    seen = dict(o={}, g={}); cur = dict(o=None, g=None); mat = None; fresh = True
+    def rec(k, nm): return seen[k].setdefault(nm, dict(mats=set(), uv=False))
     with open(p, 'rb') as f:
         for ln in f:
-            if ln[:2] in (b'o ', b'g '):
-                nm = ln[2:].strip().decode('utf-8', 'replace')
-                lst = o if ln[:1] == b'o' else g
-                if nm and nm not in lst: lst.append(nm)
-    names = o or g
+            h = ln[:2]
+            if h in (b'o ', b'g '):
+                k, nm = h[:1].decode(), ln[2:].strip().decode('utf-8', 'replace')
+                cur[k] = rec(k, nm) if nm else None; fresh = True
+            elif detail and ln[:7] == b'usemtl ':
+                mat = ln[7:].strip().decode('utf-8', 'replace'); fresh = True
+            elif detail and h == b'f ' and fresh:   # the first face after a name or material line is enough
+                fresh = False; t = ln.split()[1].split(b'/')
+                for r in cur.values():
+                    if r is None: continue
+                    r['uv'] |= len(t) > 1 and t[1] != b''
+                    if mat: r['mats'].add(mat)
+    names = seen['o'] or seen['g']
     if names:
-        return [dict(name=n, parent=None, mesh=True, uv=False, materials=[], attrs={}, instanced=False) for n in names]
+        return [dict(name=n, parent=None, mesh=True, uv=r['uv'], materials=sorted(r['mats']), attrs={}, instanced=False) for n, r in names.items()]
     return [dict(name='', parent=None, mesh=True, uv=False, materials=[], attrs={}, instanced=False)]
 
 
-def extract(path, glb=None):
-    """path 확장자로 판단. glb = STEP·FBX를 변환한 GLB 경로(있으면 그걸 읽음)."""
+def extract(path, glb=None, result=False):
+    """result: this is the result file; an OBJ then also reports its materials and UVs (a result that keeps them must not count as having lost them).
+    path 확장자로 판단. glb = STEP·FBX를 변환한 GLB 경로(있으면 그걸 읽음)."""
     ext = os.path.splitext(path)[1].lower()
     try:
         if ext in ('.glb', '.gltf'): return _from_glb_ifcnames(path)
         if ext == '.ifc': return _from_ifc(path)
-        if ext == '.obj': return _from_obj(path)
+        if ext == '.obj': return _from_obj(path, detail=result)
         if ext in ('.usd', '.usda', '.usdc', '.usdz'): return _from_usd(path)
         if ext in ('.step', '.stp', '.fbx') and glb: return _from_gltf(glb)
     except Exception:

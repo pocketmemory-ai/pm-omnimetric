@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 
+from omnimetric import scope
 from omnimetric.checkapi import _parts, next_for
 from omnimetric.codes import meaning
 
@@ -59,6 +60,7 @@ def verdict_from_report(r, report_path):
         'badly_changed_parts': changed[:MAX_PARTS],
         'badly_changed_count': len(changed),
         'next_step': next_for(r.get('verdict_code'), issues),
+        'can_miss': scope.text(r),
         'max_deviation_pct_part': round(float(((r.get('metrics') or {}).get('2_max_shape_error') or {}).get('pct_part', 0)), 2),
         'report': report_path,
         'fingerprint': (r.get('repro') or {}).get('id') or r.get('id', ''),

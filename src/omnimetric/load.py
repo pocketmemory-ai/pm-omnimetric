@@ -167,6 +167,27 @@ def _chain(sc, node):
     return out
 
 
+def _name_pieces(sc, src, js, names, chains, made):
+    """A glTF mesh with several primitives (one per material) is one part, but the reader makes one node of every primitive.
+    trimesh 4 calls them '<part>_<6 characters>', trimesh 5 '<mesh name>_<number>', which can look like the name of another part.
+    Give them the first form everywhere, so that both files are compared part by part whatever wrote or read them.
+    made[i]: the reader says that mesh i is one of several primitives (also true for a file that trimesh wrote from such pieces)."""
+    from . import structure as ST
+    own, cnt = {}, {}
+    try:
+        from trimesh.util import unique_name
+        for i, n in enumerate(js.get('nodes', [])): own[unique_name(n.get('name', str(i)), own, counts=cnt)] = i
+    except Exception: own = None
+    kids = {}
+    for i, c in enumerate(chains):
+        if c: kids.setdefault(c[0], []).append(i)
+    n_ = 0
+    for par, ks in kids.items():
+        if par == sc.graph.base_frame or not all(made[i] for i in ks): continue
+        if not ((own is not None and par in own and not any(names[i] in own for i in ks)) or all(ST.norm(names[i]) == ST.norm(par) for i in ks)): continue
+        for i in ks: n_ += 1; names[i] = f'{par}_{n_:06x}'
+
+
 CAD_CACHE_HOURS = 24
 
 
@@ -333,7 +354,7 @@ def load(path, tmpdir=None):
         raise ValueError(f'{os.path.splitext(path)[1][1:].upper()} 파일을 읽지 못함 — 깨졌거나 형식이 맞지 않음({type(e).__name__}: {str(e)[:80]})') from None
     Vs, Fs, off, parts, has_c, has_t = [], [], 0, 0, False, False
     uniq = {}                                                                                                          
-    VC, UV, FP, TEX, FAC, NM, CH, MAT, HUV, VN, HVN = [], [], [], [], [], [], [], [], [], [], []
+    VC, UV, FP, TEX, FAC, NM, CH, MAT, HUV, VN, HVN = [], [], [], [], [], [], [], [], [], [], []; made = []
     for node in sc.graph.nodes_geometry:                              
         T, g = sc.graph.get(node); geo = sc.geometry[g]
         if not isinstance(geo, trimesh.Trimesh) or len(geo.faces) == 0: continue
@@ -345,7 +366,7 @@ def load(path, tmpdir=None):
             vn0 = None if vn0 is None or len(vn0) != len(geo.vertices) else np.asarray(vn0)[used]
             geo = geo.copy(); geo.remove_unreferenced_vertices()
             if vn0 is not None and len(vn0) == len(geo.vertices): geo._cache.cache['vertex_normals'] = vn0
-        NM.append(str(node))
+        NM.append(str(node)); made.append(bool((geo.metadata or {}).get('from_gltf_primitive')))
         try: CH.append(_chain(sc, node))
         except Exception: CH.append([])
         nv = len(geo.vertices)
@@ -379,6 +400,7 @@ def load(path, tmpdir=None):
         HUV.append(uv is not None)
         VC.append(vc if vc is not None else np.ones((nv, 3)) * fac); UV.append(uv if uv is not None else np.zeros((nv, 2)))
         FP.append(np.full(len(geo.faces), parts)); TEX.append(tex); FAC.append(fac if vc is None else np.ones(3)); parts += 1
+    if any(made) and ext in ('.glb', '.gltf'): _name_pieces(sc, src, js, NM, CH, made)
     if not Vs: raise ValueError('면(삼각형)이 없는 파일 — 점군·선만 있음')
     rp = src if ext in ('.glb', '.gltf') else os.path.join(tmpdir, os.path.basename(path) + '.glb')
     if rp != src: sc.export(rp)

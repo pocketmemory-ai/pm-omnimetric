@@ -785,7 +785,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         if len(own_): dab_show = dab.copy(); dab_show[own_[np.argmin(np.linalg.norm(Pa[own_] - np.asarray(byp['point']), axis=1))]] = hd
     byp_sec = byp.pop('sec', None) if byp else None   # a running time belongs in 'run', not in the result the report ID is made from
     if byp: [byp.pop(k_, None) for k_ in ('_chk', '_a', '_ia')]
-    if byp and byp['part'] and byp['agree'] and byp['max'] >= 0.99 * hd and (byp['larger'] or (tolr and tolr['verdict'] == '불합격')):
+    if byp and byp['part'] and byp['agree'] and byp['max'] >= 0.99 * hd and (byp['larger'] or (tolr and tolr['verdict'] == '불합격') or _holes_not_all(flags)):
         f_ = lambda x: f'{x:.4g}' if unit_m is None else f'{1000 * x * unit_m:.3f} mm'
         w_ = byp['larger']; a_, b_, n_ = f_(byp['max']), f_(byp['whole']), byp['part']
         flags.insert(next((i_ for i_, x_ in enumerate(flags) if x_['level'] == '정보'), len(flags)), dict(level='정보', code='PART_MAX', args=dict(part=n_, max=byp['max'], whole=byp['whole']),
@@ -798,7 +798,8 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     kept = None
     if na_ and nb_:
         import re as _re
-        sa_ = set(na_); nb2 = {(_re.sub(r'_[0-9A-Za-z]{6}$', '', x) if _re.sub(r'_[0-9A-Za-z]{6}$', '', x) in sa_ else x) for x in nb_}                             
+        part_ = lambda M: {(c[0] if c and _re.fullmatch(_re.escape(c[0]) + r'_[0-9a-f]{6}', x) else x) for x, c in zip(M.names, getattr(M, 'chains', None) or [None] * len(M.names))}   # pieces of one part count as the part
+        sa_, nb_ = part_(A), part_(B); nb2 = {(_re.sub(r'_[0-9A-Za-z]{6}$', '', x) if _re.sub(r'_[0-9A-Za-z]{6}$', '', x) in sa_ else x) for x in nb_}                             
         kept = round(100 * len(sa_ & nb2) / max(len(sa_), 1), 1)
     if kept is not None and getattr(A, 'parts', 0) == 1 and getattr(B, 'parts', 0) == 1 and str(orig).lower().endswith('.obj') and str(opt).lower().endswith('.obj'):
         # 재질 없는 OBJ 는 trimesh 가 한 덩어리로 읽어 첫 이름만 남음 → 이름 유지 0% 오보. 파일 안 o/g 이름으로 셈(구조 칸과 같은 읽기)
@@ -808,7 +809,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         except Exception: pass
     progress.stage('comparing names, materials and properties')
     info_r = None; st_cmp = None
-    try: st_cmp = ST.compare(ST.extract(getattr(A, 'struct_src', None) or orig), ST.extract(getattr(B, 'struct_src', None) or opt))
+    try: st_cmp = ST.compare(ST.extract(getattr(A, 'struct_src', None) or orig), ST.extract(getattr(B, 'struct_src', None) or opt, result=True))
     except Exception as e: notes.append(f'정보·구조 비교 실패: {type(e).__name__}')
     if info: info_r = st_cmp
                                                                                                 
@@ -942,6 +943,11 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             flags.append(dict(level='주의', code='LOW_' + k.upper(), msg=m))
     used = {k: w for k, w in W.items() if w > 0 and S.get(k) is not None}
     fid = sum(S[k] * w for k, w in used.items()) / sum(used.values())
+    if (byp and byp.get('larger')) or _holes_not_all(flags):   # a part differs clearly: do not say the small holes are all there is
+        for f in flags:
+            if f['code'] == 'HOLES' and f.get('small'):
+                for src_, k_, cut_ in ((f, 'msg', ' — '), (f['msgs'], 'en', ' — '), (f['msgs'], 'ja', ' — ')):
+                    src_[k_] = src_[k_].split(cut_, 1)[-1]; src_[k_] = src_[k_][:1].upper() + src_[k_][1:]
     root_ = [f['code'] for f in flags if f['code'] in ('SCALE', 'OFFSET', 'MIRROR', 'ROTATED')]
     if root_:                                                                                             
         for f in flags:
@@ -981,6 +987,8 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                  input_check=[round(float(A.V.sum()), 6), round(float(B.V.sum()), 6), int(len(Fa)), int(len(Fb))] + ichk),                                               
         _imgs=imgs, _err=dict(Pa=Pa, dab=dab_show, diag=diag, VA=A.V, FA=Fa, VB=B.V, FB=Fb, La=La, comp=loc['comp'], max_pts=max_pts, keepA=keepA,
                    sev=np.maximum(ea / 0.02, np.where(dab > 0.0005 * diag, dab / (0.5 * local), 0))))
+    from . import scope as _SCO
+    out['scope'] = _SCO.of(A, B, info_r, S['shape_visual'], S['texture_visual'])
     out['_err']['scA'], out['_err']['scB'] = SA.sc, SB.sc                                                                               
     if phys: out['physics'] = phys                                                                                        
     out['repro'] = repro_fp(out, dict(engine=VERSION, preset=preset, align=bool(align), info=bool(info), tol_mm=tol_mm, samples=n, seed=G.SEED,
@@ -1007,6 +1015,11 @@ def repro_fp(r, settings, sha_a, sha_b):
     s_fp = h(json.dumps(settings, sort_keys=True, ensure_ascii=False, default=float)); i_fp = h(f'{sha_a}|{sha_b}')
     r_fp = h(json.dumps(fp_view(r), sort_keys=True, ensure_ascii=False, default=float))
     return dict(id=f'OMF-{i_fp}-{s_fp}-{r_fp}', input_fp=i_fp, settings_fp=s_fp, result_fp=r_fp, settings=settings)
+
+def _holes_not_all(flags):
+    """Small holes are reported and, at the same time, a part differs by more than Studio's own stop limit."""
+    return any(f['code'] == 'HOLES' and f.get('small') for f in flags) and any(f['code'] == 'STUDIO_TOL' for f in flags)
+
 
 def _part_keys(names, n, chains=None):
     """부품 번호 → 짝 맞출 이름 키. 조각 노드('<부모>_<6자리>')는 부모 이름으로, 같은 이름이 여럿이면 나온 순서 번호를 붙임."""
@@ -1061,7 +1074,15 @@ def _part_index(M, F, level=0):
     if pn is not None: raw, fp = [x[level] for x in pn], M.PI_clean
     elif getattr(M, 'names', None) and hasattr(M, 'FP_clean'):
         ch = getattr(M, 'chains', None) or []
-        raw = list(M.names) if level == 0 else [(ch[i][0] if i < len(ch) and ch[i] else n) for i, n in enumerate(M.names)]; fp = M.FP_clean
+        raw, fp = list(M.names), M.FP_clean
+        if level == 1:   # pieces of one part (one per material) stay one part here too, named by the level above the part
+            up = [(c[0] if i < len(ch) and c else n) for i, (n, c) in enumerate(zip(raw, list(ch) + [None] * (len(raw) - len(ch))))]
+            pc = [bool(_re.fullmatch(_re.escape(u) + r'_[0-9A-Za-z]{6}', n)) for n, u in zip(raw, up)]
+            own, first, keep = {}, [], []
+            for i, (n, u) in enumerate(zip(raw, up)):
+                k = own.setdefault(('p', u) if pc[i] else ('n', i), len(own)); keep.append(k)
+                if k == len(first): first.append((ch[i][1] if len(ch[i]) > 1 else u) if pc[i] else u)
+            raw, fp = first, np.array(keep, np.int64)[M.FP_clean]
     else: return None
     nrm = [_re.sub(r'\W', '_', str(x)) for x in raw]; show = dict(zip(nrm[::-1], raw[::-1]))
     ch = [[_re.sub(r'\W', '_', str(c[0]))] if c else [] for c in (getattr(M, 'chains', None) or [])] if level == 0 else None

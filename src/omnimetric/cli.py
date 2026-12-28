@@ -4,7 +4,7 @@
 import sys, os, json, argparse, traceback, datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 try:
-    from omnimetric import core, progress
+    from omnimetric import core, progress, scope
 except ImportError as _e:   # 12/8: Linux without libEGL/libGL - Open3D cannot load
     if 'libEGL' in str(_e) or 'libGL' in str(_e):
         sys.stderr.write('Open3D needs the system graphics libraries on Linux (no screen or GPU needed).' + chr(10) + '  Debian/Ubuntu: sudo apt-get install -y libegl1 libgl1 libgomp1' + chr(10) + '  (' + str(_e) + ')' + chr(10)); sys.exit(2)
@@ -26,7 +26,12 @@ def brief(r):
             f"| SMR {f(m['3_points_within_tol']['score'])} F1 {f(m['4_f1']['score'])} 법선 {f(m['5_normal']['score'])}"
             f"(구멍 {m['5_normal']['pnwe_pct']:.2f}% 모서리 {f(m['5_normal']['edge_preservation'])}) "
             f"| 형상시각 {f(sv['score'] if sv else None)} 텍스처 {f(tv['score'] if tv else None)} | 관문 {[x['code'] for x in r['flags']]} | {r['run']['sec']}초"
-            + _unit_line(r, 'ko'))
+            + _miss(r, 'ko') + _unit_line(r, 'ko'))
+
+
+def _miss(r, lg):
+    t = scope.text(r, lg) if r['verdict'] != '불합격' else None
+    return '\n' + t if t else ''
 
 
 def judge_tag(r, lg):
@@ -44,7 +49,7 @@ def brief_en(r):
     return (f"score {r['fidelity']:.2f} [{vc}] | mean {_pc(m['1_mean_shape_error']['pct_part'], 4)}% max {_pc(m['2_max_shape_error']['pct_part'], 2)}% (of part size) "
             f"| SMR {f(m['3_points_within_tol']['score'])} F1 {f(m['4_f1']['score'])} normal {f(m['5_normal']['score'])} "
             f"| shape view {f(sv['score'] if sv else None)} texture {f(tv['score'] if tv else None)} | flags {[x['code'] for x in r['flags']]} | id {r['repro']['id']} | {r['run']['sec']} s"
-            + _parts_en(r)
+            + _miss(r, 'en') + _parts_en(r)
             + ("\nunit: the sizes look like millimetres read as metres - run again with --unit mm" if any(x.get('code') == 'UNIT_SUSPECT' for x in r['flags']) else '')
             + _unit_line(r, 'en'))
 

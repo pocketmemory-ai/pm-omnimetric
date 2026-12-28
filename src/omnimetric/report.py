@@ -293,9 +293,9 @@ def _i18n():
     return _I18N_CACHE['d']
 
 
-MISSING_NAMED = {'ko': '부품 {n}개가 빠진 것으로 보임: {names} (한 부품의 조각은 한 번만 셈)',
-                 'en': '{n} part(s) likely missing: {names} (pieces of one part are counted once)',
-                 'ja': '{n}個の部品が欠落している可能性: {names}（1つの部品の断片は1回として数えます）'}
+MISSING_NAMED = {'ko': ('부품 {n}개가 빠진 것으로 보임: {names}', ' (한 부품의 조각은 한 번만 셈)'),
+                 'en': ('{n} part(s) likely missing: {names}', ' (pieces of one part are counted once)'),
+                 'ja': ('{n}個の部品が欠落している可能性: {names}', '（1つの部品の断片は1回として数えます）')}
 
 
 def flag_text_r(f, lg, r):
@@ -303,9 +303,10 @@ def flag_text_r(f, lg, r):
     if f.get('code') == 'MISSING':
         from omnimetric import pieces
         g = [c for c in pieces.group((r.get('collapsed_parts') or {}).values()) if c.get('kind') in ('사라짐', 'missing')]
-        if g and any(c.get('_pieces') for c in g):
-            names = [str(c['part']) for c in g]
-            return MISSING_NAMED.get(lg, MISSING_NAMED['en']).format(n=len(g), names=', '.join(names[:5]) + (' ...' if len(names) > 5 else ''))
+        names = [str(c['part']) for c in g if c.get('part')]
+        if names:
+            s_, pc_ = MISSING_NAMED.get(lg, MISSING_NAMED['en'])
+            return s_.format(n=len(g), names=', '.join(names[:5]) + (' ...' if len(names) > 5 or len(names) < len(g) else '')) + (pc_ if any(c.get('_pieces') for c in g) else '')
     return flag_text(f, lg, r.get('info'), r.get('unit_m'))
 
 

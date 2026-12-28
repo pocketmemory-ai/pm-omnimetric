@@ -71,6 +71,7 @@ figure.scene.is-sel img{outline:3px solid var(--om-navy,#25348A);outline-offset:
  @page{size:A4 portrait;margin:13mm 14mm}
 }
 
+.hero-miss{margin:8px 0 0;font-size:14px;font-weight:600;color:var(--om-text)}
 .hero-limit{margin:8px 0 0;padding:3px 0 3px 10px;border-left:3px solid var(--om-line-strong,#9aa3b5);font-size:14px;color:var(--om-text)}
 .hero-crit .s{display:block;font-size:12px;color:var(--om-text-3)}.hero-paper{font-size:12px;color:var(--om-text-3)}
 .om-sample{display:inline-block;margin-left:6px}.g1app{margin-top:8px}

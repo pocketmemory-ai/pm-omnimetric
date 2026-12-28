@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 
-from omnimetric import pieces
+from omnimetric import pieces, scope
 from omnimetric.codes import meaning, next_step
 
 ALLOWED = {".glb", ".gltf", ".obj", ".stl", ".ply", ".usd", ".usda", ".usdc", ".usdz",
@@ -160,6 +160,7 @@ def check(original_path: str, optimized_path: str, unit: str = None,
                    "meaning": meaning(f.get("code")), "message": _flag_msg(f, missing), "follow_on": bool(f.get("derived"))} for f in flags[:MAX_FLAGS]],
         "more_flags": max(0, len(flags) - MAX_FLAGS),
         "next_step": next_for(rep.get("verdict_code"), flags),
+        "can_miss": scope.text(rep),   # what this check does not see for these two files, whatever the verdict
         "missing_parts": missing,
         "badly_changed_parts": changed,
         "top_deviations": _top_dev(rep),
@@ -282,10 +283,10 @@ def _summary(rep, missing, flags, tol):
 def _flag_msg(f, missing):
     """0.2.0: STEP parts come in pieces; the MISSING flag counts pieces, the answer counts parts by name."""
     m = f.get("msg")
-    if f.get("code") == "MISSING" and missing and any(x.get("pieces") for x in missing):
-        names = [x["part"] for x in missing if x.get("part")]
-        m = f"{len(missing)} part(s) likely missing: " + ", ".join(names[:5]) + (" ..." if len(names) > 5 else "") + \
-            " (pieces of one part are counted once)"
+    names = [x["part"] for x in missing or [] if x.get("part")]
+    if f.get("code") == "MISSING" and names:
+        m = f"{len(missing)} part(s) likely missing: " + ", ".join(names[:5]) + (" ..." if len(names) > 5 or len(names) < len(missing) else "") + \
+            (" (pieces of one part are counted once)" if any(x.get("pieces") for x in missing) else "")
     return m
 
 

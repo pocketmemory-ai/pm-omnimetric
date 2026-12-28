@@ -336,6 +336,10 @@ For the checks in this package, yes. Studio runs a few more checks, so for some 
   - edges that were cut off or rounded;
   - a step or shoulder that moved along its part;
   - a ring of bolt holes that was turned;
+  - one part among many whose faces all point the wrong way (inside out);
+  - a part that lost some of its pieces while other parts still cover the same place: the largest difference and the part name are shown, but the reason does not say "missing";
+  - a color that changed on some parts only;
+  - a small part, such as a nut or a washer, that was added or moved by a few millimetres;
   - a shallow dent: a few millimetres on a large part can stay a pass. The line "Largest difference from the original" below the verdict gives its size and, where part names match, its part.
 - A different number of parts is reported for information only. It becomes a warning only when the number more than doubles or drops below half. Read it as a hint to look, not as a check that every part is right.
 - A few checks that PM AutoTwin Studio runs are not in this package (see above).

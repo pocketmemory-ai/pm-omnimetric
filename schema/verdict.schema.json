@@ -18,6 +18,7 @@
       "type": "object", "properties": {"part": {"type": "string"}, "where": {"type": "string"}, "pieces": {"type": "integer"}}}},
     "badly_changed_count": {"type": "integer", "minimum": 0},
     "next_step": {"type": "string", "description": "what to do next, in one or two sentences"},
+    "can_miss": {"type": ["string", "null"], "description": "kinds of change this check can miss for these two files, also when the verdict is pass"},
     "max_deviation_pct_part": {"type": ["number", "null"], "description": "largest deviation, % of the part size"},
     "report": {"type": "string", "description": "path or link to the full report (report.json / HTML)"},
     "fingerprint": {"type": "string", "pattern": "^OMF-", "description": "reproducibility fingerprint; omnimetric-verify checks it"},

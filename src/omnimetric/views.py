@@ -391,10 +391,12 @@ def apply(t, r, lg, sample_id=None, setting=None, unset='—', jw=None):
     pur = T['purpose'].get(r.get('preset'), T['purpose']['general'])
     L7 = T7[lg]; RL = ref_limit(r); L10 = dict(T10[lg], **(WEB[lg] if _web() else {})); rw10 = ''
     limit = L7['limit'].format(l={'ko': ', ', 'en': ', ', 'ja': '、'}[lg].join([L7['nm_flow']] + ([] if r.get('physics') else [L7['nm_mass']])))                                          
+    from . import scope as _SCO
+    miss_ = _SCO.text(r, lg) if vk != 'fail' else None; miss_ = f'<p class=hero-miss>{X0}{e(miss_)}{X1_}</p>' if miss_ else ''   # right under the verdict word
     it7 = (r.get('info') or {}).get('items') or {}
     bas = [L7['basis'][0]] + [L7['basis'][i] for i, k in ((1, 'names'), (2, 'hierarchy')) if (it7.get(k) or {}).get('keep') is not None]
     concl = L7['concl'].get(vk, L7['concl']['ref']).format(b=sep.join(bas), u=L7['uses'].get(r.get('preset'), L7['uses']['general']))
-    t = re.sub(r"(<div id=verdict-line class='vline v-\w+'>.*?</div>)", lambda m: m.group(1) + f"<p class=hero-limit>{X0}{limit}{X1_}</p><p class=hero-purpose>{X0}<b>{concl}</b>{X1_} · {pur}</p>", t, count=1, flags=re.S)
+    t = re.sub(r"(<div id=verdict-line class='vline v-\w+'>.*?</div>)", lambda m: m.group(1) + f"{miss_}<p class=hero-limit>{X0}{limit}{X1_}</p><p class=hero-purpose>{X0}<b>{concl}</b>{X1_} · {pur}</p>", t, count=1, flags=re.S)
 
     tl = (r.get('tolerance') or {}).get('tol_mm'); stl = (r.get('inputs') or {}).get('studio_tol') or {}
     Lf = lambda v: f'{v:.0f}' if v >= 10 else _mmf(v)
