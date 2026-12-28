@@ -4,6 +4,7 @@ The whole-model maximum takes the nearest surface of the whole result. In an ass
 (a bolt inside a hole), so the distance comes out smaller than the real change of the part.
 Here parts are paired by name, every pair is moved to its own cell far from the others, and the same two methods
 (certify = main, indep = independent) measure that spread-out model. A neighbour can then never be the nearest surface."""
+import re
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -14,17 +15,31 @@ def _boxes(V, F, kid, n):
     return mn, mx
 
 
+def _renumbered(ga, gb):
+    """Names not to pair by, seen from the names alone. Writers number repeated names in their own way: 'Tube:1', 'Tube:2' in the original can be 'Tube', 'Tube_1', 'Tube_2' in the result,
+    and then 'Tube_2' is not the part that was 'Tube:2'. Sign: the result has a number that the original does not have, while a name of the original is gone or its count changed."""
+    fam = {}
+    for side, g in enumerate((ga, gb)):
+        for n in g:
+            one = re.sub(r'_\d+$', '', n)   # two numbers: a repeated 'Tube:2' is read as 'Tube_2', 'Tube_2_1'
+            for s in {n, one, re.sub(r'_\d+$', '', one)}: fam.setdefault(s, (set(), set()))[side].add(n)
+    out = set()
+    for a, b in fam.values():
+        if b - a and any(len(ga[n]) != len(gb.get(n, ())) for n in a): out |= a
+    return out
+
+
 def pair_parts(ka, kb, ba, bb):
     """Pairs (index in A, index in B). One name on each side: paired by name, unless the centre moved by more than half the part size. Repeated names: only when the counts match and the two
-    are each other's nearest and closer than a quarter of the part size. Anything unsure is left out (the whole-model maximum still covers it)."""
+    are each other's nearest and closer than a quarter of the part size. Anything unsure is left out, also names that were numbered anew (the whole-model maximum still covers it)."""
     ga, gb = {}, {}
     for g, keys, box in ((ga, ka, ba), (gb, kb, bb)):
         for i, k in enumerate(keys):
             if np.isfinite(box[0][i, 0]): g.setdefault(k[0], []).append(i)
-    out = []
+    out, skip = [], _renumbered(ga, gb)
     for nm, ia in ga.items():
         ib = gb.get(nm)
-        if not ib or len(ia) != len(ib): continue
+        if not ib or len(ia) != len(ib) or nm in skip: continue
         if len(ia) == 1:   # same name but far away = moved, or two names were swapped: that is not a shape difference of this part
             a, b = ia[0], ib[0]; c = (bb[0][b] + bb[1][b] - ba[0][a] - ba[1][a]) / 2
             if np.linalg.norm(c) <= 0.5 * np.linalg.norm(ba[1][a] - ba[0][a]): out.append((a, b))
