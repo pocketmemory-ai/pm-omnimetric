@@ -2,9 +2,13 @@
 
 Package version (pip) · engine version (shown in every report). Newest first.
 
-## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-28) · engine 2.9.9-rd35
+## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-28) · engine 2.9.9-rd36
 
-The six bundled example cases give the same verdicts and scores as in 0.2.6. This version removes false findings and reads more of what is in the files. It does not find more kinds of small local changes than 0.2.6: see "Limits" in the README for what a pass does not rule out.
+The six bundled example cases give the same verdicts and scores as in 0.2.6. This version removes false findings and reads more of what is in the files. One limit is stricter (next line). It does not look for more kinds of changes than 0.2.6: see "Limits" in the README for what a pass does not rule out.
+
+**A largest difference above 1% of the size of its part is now at least a "review".** Before, the review started at about 2.4%, so a file could pass although a clear difference had been measured. The reason gives the distance and the share. The scores do not change. If you use `--fail-on review` or `gate` in a pipeline, some files that passed before now stop there.
+
+- A pass with a largest difference above 0.5% of the part size no longer says "No visible shape difference".
 
 **If you check USD or GLB files whose parts are placed by one array of positions (USD PointInstancer, GLB `EXT_mesh_gpu_instancing`), please check them again.** Up to 0.2.6 only the pattern parts were read, so such a file could pass although most of its parts had not been looked at. This version reads every placed part. Checks of files with many thousands of placed parts take longer.
 

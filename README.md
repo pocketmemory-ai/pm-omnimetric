@@ -172,7 +172,7 @@ The checks in this package are the same as in PM AutoTwin Studio. Studio also ru
 
 On the same kind of processor (x86-64, as on Windows and Linux) the same files and settings give the same report ID. On Apple Silicon (ARM) the last digits of some sampled numbers can differ, so the report ID and, in rare cases, the order of the largest-difference spots can differ too. The verdict and scores stay the same.
 
-Each flag has a `code` (for example `MISSING`, `HOLES`) and a `level_code`: `critical`, `warning` or `info`. The verdict comes from the score (`fidelity`) and the flags: a `critical` flag means `fail`, a `warning` flag means at least `review`, and `info` flags never change it. Two `info` flags you may see on a pass: `NORMALS_LOST` (the result has no vertex normals, so viewers recompute shading; shape is not affected) and `STUDIO_TOL` (on one part the largest error is above 0.5% of that part's size, the limit where PM AutoTwin Studio's quality mode stops reducing; a hint, not a failure).
+Each flag has a `code` (for example `MISSING`, `HOLES`) and a `level_code`: `critical`, `warning` or `info`. The verdict comes from the score (`fidelity`) and the flags: a `critical` flag means `fail`, a `warning` flag means at least `review`, and `info` flags never change it. A largest difference above 1% of the size of its part is a `warning` (`LOW_HAUSDORFF`). Two `info` flags you may see on a pass: `NORMALS_LOST` (the result has no vertex normals, so viewers recompute shading; shape is not affected) and `STUDIO_TOL` (on one part the largest error is above 0.5% of that part's size, the limit where PM AutoTwin Studio's quality mode stops reducing; a hint, not a failure).
 
 GLB and glTF files are read as metres (the glTF standard). If the numbers look like millimetres, you get the `UNIT_SUSPECT` info flag; it does not change the verdict. OBJ, STL and PLY files carry no unit, so their sizes are reported without one. Tell OmniMetric the unit with `--unit mm` (also `cm`, `m`, `in`); files that carry their own unit (USD, IFC, STEP) keep it. If the unit you give makes the model implausibly large or small, the report and the `--brief` line say so. Exit code `2` means it could not measure; the reason is printed and saved in `error.json` (`msg_en` in English).
 
@@ -324,7 +324,7 @@ Seconds for small files, about a minute for 1–2 million faces, 10 minutes or m
 Yes. The code is Apache-2.0, including commercial use.
 
 **Is the result the same as in PM AutoTwin Studio?**
-For the checks in this package, yes. Studio runs a few more checks, so for some models it finds more and can be stricter.
+For the checks in this package, yes, when both use the same engine version (it is shown in every report). Studio runs a few more checks, so for some models it finds more and can be stricter.
 
 ## Limits
 
@@ -336,10 +336,12 @@ For the checks in this package, yes. Studio runs a few more checks, so for some 
   - edges that were cut off or rounded;
   - a step or shoulder that moved along its part;
   - a ring of bolt holes that was turned;
-  - one part among many whose faces all point the wrong way (inside out);
+  - faces that point the wrong way (inside out), also when it is a whole wall or a whole part;
   - a part that lost some of its pieces while other parts still cover the same place: the largest difference and the part name are shown, but the reason does not say "missing";
   - a color that changed on some parts only;
-  - a small part, such as a nut or a washer, that was added or moved by a few millimetres;
+  - a small part, such as a nut or a washer, that was added;
+  - a part that moved by less than 1% of its own size: on a part of 4 m that is up to 40 mm;
+  - a small hole that was filled or closed, when the change stays below 1% of the size of its part;
   - a shallow dent: a few millimetres on a large part can stay a pass. The line "Largest difference from the original" below the verdict gives its size and, where part names match, its part.
 - A different number of parts is reported for information only. It becomes a warning only when the number more than doubles or drops below half. Read it as a hint to look, not as a check that every part is right.
 - A few checks that PM AutoTwin Studio runs are not in this package (see above).
@@ -356,7 +358,7 @@ If you use PM OmniMetric in a paper or a report, please cite it. GitHub shows th
 
 ## Version and changes
 
-`omnimetric --version` prints the package version and the measuring engine version, for example `pm-omnimetric 0.2.7 (engine 2.9.9-rd35)`. Every report shows the engine version next to its result, and `omnimetric-verify` uses it to recompute the report ID. The engine number is the same one PM AutoTwin Studio uses for these checks. What changed in each release: [CHANGELOG.md](https://github.com/pocketmemory-ai/pm-omnimetric/blob/main/CHANGELOG.md).
+`omnimetric --version` prints the package version and the measuring engine version, for example `pm-omnimetric 0.2.7 (engine 2.9.9-rd36)`. Every report shows the engine version next to its result, and `omnimetric-verify` uses it to recompute the report ID. The engine number is the same one PM AutoTwin Studio uses for these checks. What changed in each release: [CHANGELOG.md](https://github.com/pocketmemory-ai/pm-omnimetric/blob/main/CHANGELOG.md).
 
 ## What is open and what is not
 

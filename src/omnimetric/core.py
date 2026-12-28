@@ -5,7 +5,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from . import load as L, geom as G, render as R, structure as ST, surface as SF, par as _par, progress
 
-VERSION = '2.9.9-rd35'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
+VERSION = '2.9.9-rd36'                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      
 
                                    
 PRESETS = {
@@ -16,6 +16,7 @@ PRESETS = {
 COLLAPSE_SMALL_VIS_PCT = 5.0                                                                                    
 PART_SPLIT_RATIO = 2.0                                                                                                                                        
 CLEARANCE_FAIL_PCT = 5.0                                                                                  
+REVIEW_PCT_PART = 1.0   # largest difference above this share of the part's size: at least 'review'
 X50 = dict(chamfer=0.005, hausdorff=0.03)                             
 TOL = (0.01, 0.015)                                                          
 
@@ -932,15 +933,24 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                  shape_visual='형상 시각', texture_visual='텍스처·색')
     W = dict(weights or PRESETS[preset])
     for k, v in S.items():
-        if v is not None and W.get(k, 0) > 0 and v < 60:
-            m = f'{names[k]} 점수가 낮음({v:.1f})'
+        far_ = k == 'hausdorff' and 100 * hd_rel > REVIEW_PCT_PART
+        if v is not None and W.get(k, 0) > 0 and (v < 60 or far_):
+            m, ms_ = f'{names[k]} 점수가 낮음({v:.1f})', None
             if k == 'hausdorff':                                                                
-                m += f' — 가장 큰 차이가 그 부품 크기의 {100 * hd_rel:.1f}%(기준: 부품 크기의 약 2.4% 넘으면 주의)'
+                q_, lim_ = f'{100 * hd_rel:.2f}', f'{REVIEW_PCT_PART:g}'
+                i_, j_ = int(np.argmax(ea)), int(np.argmax(eb)); d_, L_ = (dab[i_], La[i_]) if ea[i_] >= eb[j_] else (dba[j_], Lb_[j_])
+                w_ = lambda s_: '' if unit_m is None else s_.format(d=f'{1000 * float(d_) * unit_m:.1f}', L=f'{1000 * float(L_) * unit_m:.0f}')
+                ms_ = dict(ko=f"한 곳의 차이가 그 부품 크기의 {q_}%{w_('({d} mm, 부품 크기 {L} mm)')} — {lim_}%를 넘으면 검토",
+                           en=f"One place differs by {q_}% of the size of its part{w_(' ({d} mm on a part of {L} mm)')} — above {lim_}% the verdict is at least 'review'",
+                           ja=f"1か所の差がその部品寸法の {q_}%{w_('（{d} mm、部品寸法 {L} mm）')} — {lim_}% を超えると「要確認」")
                 if tol_mm is not None and unit_m is not None:
                     _mm = hd * unit_m * 1000
-                    if _mm <= tol_mm and judge != 'tolerance': m += f' · 고객 허용 오차 {tol_mm:g}mm 안({_mm:.2f}mm)이지만 부품 크기 대비로 커서 검토 — 둘 중 엄한 쪽을 따름'
-                    elif _mm <= tol_mm: m += f' · 고객 허용 오차 {tol_mm:g}mm 안({_mm:.2f}mm) — 허용 오차 기준 판정이라 판정에는 쓰지 않음'
-            flags.append(dict(level='주의', code='LOW_' + k.upper(), msg=m))
+                    if _mm <= tol_mm:
+                        st_ = judge != 'tolerance'
+                        ms_['ko'] += f' · 고객 허용 오차 {tol_mm:g} mm 안({_mm:.2f} mm)' + ('이지만 둘 중 엄한 쪽을 따름' if st_ else ' — 허용 오차 기준 판정이라 판정에는 쓰지 않음')
+                        ms_['en'] += f'. Within your tolerance of {tol_mm:g} mm ({_mm:.2f} mm)' + (', but the stricter of the two applies' if st_ else '; the verdict is by tolerance, so this does not count')
+                        ms_['ja'] += f'。指定の許容差 {tol_mm:g} mm 以内（{_mm:.2f} mm）' + ('ですが、厳しいほうに従います' if st_ else ' — 許容差による判定のため、判定には使いません')
+            flags.append(dict(level='주의', code='LOW_' + k.upper(), msg=ms_['ko'] if ms_ else m, **({'msgs': ms_} if ms_ else {})))
     used = {k: w for k, w in W.items() if w > 0 and S.get(k) is not None}
     fid = sum(S[k] * w for k, w in used.items()) / sum(used.values())
     if (byp and byp.get('larger')) or _holes_not_all(flags):   # a part differs clearly: do not say the small holes are all there is

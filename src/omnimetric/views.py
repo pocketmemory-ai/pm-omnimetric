@@ -358,9 +358,9 @@ def _measured(r, T):
     return got, no
 
 
-REFNOTE = {'ko': "참고 기준 — 합격·불합격 선이 아닙니다. 넘은 부품은 '정보'로 적고, 부품 크기의 약 2.4%부터 '검토'입니다.",
-           'en': 'Reference only — not a pass/fail line. A part above it is noted as Info; review starts at about 2.4% of part size.',
-           'ja': '参考基準 — 合否の線ではありません。超えた部品は「情報」として記載し、部品寸法の約2.4%から「要確認」です。'}   # 0.2.0 (core.py LOW_HAUSDORFF: about 2.4%)
+REFNOTE = {'ko': "참고 기준 — 합격·불합격 선이 아닙니다. 넘은 부품은 '정보'로 적고, 부품 크기의 1%를 넘으면 '검토'입니다.",
+           'en': 'Reference only — not a pass/fail line. A part above it is noted as Info; above 1% of part size the verdict is at least review.',
+           'ja': '参考基準 — 合否の線ではありません。超えた部品は「情報」として記載し、部品寸法の1%を超えると「要確認」です。'}   # 0.2.0 (core.py REVIEW_PCT_PART)
 
 
 def apply(t, r, lg, sample_id=None, setting=None, unset='—', jw=None):
