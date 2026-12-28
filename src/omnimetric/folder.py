@@ -35,6 +35,16 @@ def is_outside(p, path):
     return True
 
 
+def _leads_out(p, path):
+    """True when the name itself leads out of the folder of path. The disk is not asked, so it does not matter whether a file is there."""
+    for t in _tops(path):
+        t = os.path.normcase(os.path.abspath(t))
+        try:
+            if os.path.commonpath([os.path.normcase(os.path.abspath(p)), t]) == t: return False
+        except ValueError: pass   # another drive
+    return True
+
+
 def refuse(names, path):
     raise Outside(f'{os.path.basename(path)} 이(가) 자기 폴더 밖의 파일을 가리켜서 읽지 않음: {", ".join(names[:3])}{" …" if len(names) > 3 else ""} — 필요한 파일을 같은 폴더에 두거나, 믿는 파일이면 --allow-outside 로 다시 실행해 주세요')
 
@@ -46,11 +56,13 @@ def gltf(js, path):
     """Buffers and pictures named by a glTF/GLB."""
     if allowed(): return
     out = []; base = os.path.dirname(os.path.abspath(path))
-    for x in (js.get('buffers') or []) + (js.get('images') or []):
+    buf = js.get('buffers') or []
+    for i, x in enumerate(buf + (js.get('images') or [])):
         u = str(x.get('uri') or '').strip()
         if not u or u[:5].lower() == 'data:': continue
         ps = [url2pathname(urlparse(u).path)] if u[:5].lower() == 'file:' else [u, unquote(u)]
-        if any(is_outside(p if _network(p) else os.path.join(base, p), path) for p in ps): out.append(_name(unquote(u)))
+        ps = [p if _network(p) else os.path.join(base, p) for p in ps]
+        if any(is_outside(p, path) or (i < len(buf) and _leads_out(p, path)) for p in ps): out.append(_name(unquote(u)))   # a missing picture outside is left out; without its buffer there is no shape
     if out: refuse(out, path)
 
 

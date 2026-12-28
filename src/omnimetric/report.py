@@ -26,13 +26,31 @@ def _ring(dr, x, y, rad, w=3):
     dr.ellipse([x - rad, y - rad, x + rad, y + rad], outline=NAVY, width=w)
 
 
+UP_FREE = ('.stl', '.ply', '.obj')   # these formats do not say which way is up
+
+
+def _views(r):
+    """(pictures, camera) of the 14 views for the report, drawn with the model standing upright. The score keeps its own pictures."""
+    im = r['_imgs']
+    if '_views' not in im:
+        out = (im.get('shape') or [], im.get('shape_cam')); e = r.get('_err')
+        if out[0] and out[1] and e and os.path.splitext(str(r['inputs']['original'].get('path') or ''))[1].lower() not in UP_FREE:
+            from . import render as RD
+            try:
+                cam = dict(out[1], up='y'); sc = RD.crop_scenes(e['VA'], e['FA'], e['VB'], e['FB'])
+                out = ([tuple(np.repeat(RD._ray_img(s, cam['c'], RD.DIRS[k], cam['r'], cam['size'], up='y')[0][..., None], 3, 2) for s in sc) for k in cam['dirs']], cam)
+            except Exception: pass   # the score's own pictures instead
+        im['_views'] = out
+    return im['_views']
+
+
 def hero_view(r):
     """대표 그림(원본·결과)을 고름 — 사라진·무너진 부품이 가장 잘 보이는 방향 + 둘레 동그라미 + 첫 부품 확대(그림만, 숫자·판정 그대로).
     돌려주는 값: dict(i=그림 번호, pair=동그라미 그린 한 장, hero=확대 포함 한 장, names=[부품], kinds=[종류], zoom=배율) 또는 None. r['_imgs']에 한 번만 계산."""
     im = r.get('_imgs')
     if im is None: return None
     if '_hero' in im: return im['_hero']
-    shapes, cam = im.get('shape') or [], im.get('shape_cam')
+    shapes, cam = _views(r)
     cps = sorted((v for v in (r.get('collapsed_parts') or {}).values() if v.get('center')), key=lambda v: v.get('kind') != '사라짐')[:8]
     out = None
     if shapes and cps:                                                                                     
@@ -47,7 +65,7 @@ def hero_view(r):
 def upright_view(r, size=320):
     """First picture: the model standing upright, seen from above at an angle, from the side where most of it shows. For the eye only; the score uses the 14 directions."""
     from . import render as RD
-    e = r['_err']; free = os.path.splitext(str(r['inputs']['original'].get('path') or ''))[1].lower() in ('.stl', '.ply', '.obj')   # these formats do not say which way is up
+    e = r['_err']; free = os.path.splitext(str(r['inputs']['original'].get('path') or ''))[1].lower() in UP_FREE
     A, B = (V if free else np.column_stack([V[:, 0], -V[:, 2], V[:, 1]]) for V in (e['VA'], e['VB']))   # read with Y up, drawn with Z up
     sc = RD.crop_scenes(A, e['FA'], B, e['FB']); P = np.vstack([A[np.unique(e['FA'])], B[np.unique(e['FB'])]]); shots = []
     for d in RD.DIRS[(np.abs(RD.DIRS[:, :2]) > 0.1).all(1) & (RD.DIRS[:, 2] > 0.1)]:
@@ -535,6 +553,21 @@ def score_text(P, r, lg):
     return t[:t.index('/ 100') + 5] + ' ' + note
 
 
+BIGGEST_T = {'ko': ('원본과 가장 큰 차이: <b>{v}</b>{w}', ' — 부품 <b>{p}</b>', ' · 쓰임에 괜찮은 크기인지 확인하세요'),
+             'en': ('Largest difference from the original: <b>{v}</b>{w}', ' on part <b>{p}</b>', '. Please check that this is acceptable for your use'),
+             'ja': ('原本との最大の差：<b>{v}</b>{w}', '（部品 <b>{p}</b>）', '。用途に対して問題ない大きさか確認してください')}
+
+
+def biggest_text(r, lg):
+    """Line under the verdict: the largest measured difference and the part it is on. For reading only."""
+    t, on, tail = BIGGEST_T.get(lg, BIGGEST_T['en']); v = r['metrics']['2_max_shape_error'].get('value'); b = r.get('by_part') or {}
+    if not v or any(c.get('kind') == '사라짐' for c in (r.get('collapsed_parts') or {}).values()): return ''   # a missing part is named by the flag above
+    name = b.get('part') if (b.get('max') or 0) >= 0.5 * v else None
+    if name: v = max(v, b['max'])
+    dent = r['verdict'] == '합격' and v * (r.get('unit_m') or 0) >= 0.001
+    return f"<p id=biggest-diff class=s>{t.format(v=_fmt(v, r.get('unit_m')), w=(on.format(p=html.escape(str(name))) if name else '') + (tail if dent else ''))}</p>"
+
+
 def red_text(t, lg, o, z, pct):
     """Face count change. A few faces out of many rounds to 0.0%, so show the number instead of "no change"."""
     n = o - z
@@ -618,7 +651,7 @@ def page1(r, lg, sc):
     else:
         mx = r['metrics']['2_max_shape_error']; figs = f"<p><b>{e(P[('novis_miss' if any(c.get('kind') == '사라짐' for c in r['collapsed_parts'].values()) else 'novis_coll') if r.get('collapsed_parts') else ('novis' if r.get('verdict') == '합격' else 'novis_rev')].format(v=_fmt(mx['value'], um), p=mx['pct_part']))}</b></p>"
     rp = r.get('repro') or {}
-    return (f"<section class=p1><h3>{e(P['pg'])}</h3><div id=verdict-line class='vline v-{JC[vk]}'><b class=vword>{e(vt)}</b><span class=vreason>{e(verdict_tag(r, lg).strip(' ()（）') + ' · ' if verdict_tag(r, lg) else '')}{e(verdict_reason(r, lg))}</span></div>"
+    return (f"<section class=p1><h3>{e(P['pg'])}</h3><div id=verdict-line class='vline v-{JC[vk]}'><b class=vword>{e(vt)}</b><span class=vreason>{e(verdict_tag(r, lg).strip(' ()（）') + ' · ' if verdict_tag(r, lg) else '')}{e(verdict_reason(r, lg))}</span></div>{biggest_text(r, lg)}"
             f"<p class=s>{e(score_text(P, r, lg))}</p>"
             f"<table class=ind><tr>{''.join(f'<th class=num>{e(x)}</th>' if 2 <= i_ <= 5 else f'<th>{e(x)}</th>' for i_, x in enumerate(P['head']))}</tr>{trs}</table>"
             f"<p class=s>{e(mth)}</p>{aline}"
@@ -839,7 +872,7 @@ def _page(r, lg, hm, work, no, scn=(), sample_id=None, setting=None):
         pick = order[:2] + ([sv['worst_view']] if sv['worst_view'] not in order[:2] else [])
         hv = hero_view(r) or {}; bi = hv.get('i', pick[0])                                                            
         if bi != pick[0]: pick = list(dict.fromkeys([bi, sv['worst_view']] + order[:2]))[:3]
-        img = lambda i: hv['pair'] if (i == bi and hv.get('pair') is not None) else np.hstack([shapes[i][0], shapes[i][1]])
+        img = lambda i: hv['pair'] if (i == bi and hv.get('pair') is not None) else np.hstack(_views(r)[0][i])
         views = ''.join(f'<figure><img src="data:image/png;base64,{_b64(img(i))}"><figcaption>{e(t["view"].format(i=i+1))}</figcaption></figure>' for i in pick)
         im = r['_imgs']
         if '_upright' not in im:

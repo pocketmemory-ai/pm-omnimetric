@@ -69,11 +69,10 @@ def _mask(img, dep):
     return np.any(img != np.array(BG, np.uint8), axis=2)
 
 
-def _ray_img(scene, c, d, r, size, far=None):
+def _ray_img(scene, c, d, r, size, far=None, up=None):
     """CPU 광선(평행 투영)으로 그림: 실루엣 + 고정 조명 음영. GPU를 안 써서 늘 같은 결과.
     far: 카메라 거리 기준(확대 그림은 r만 작게, 카메라 자리는 전체 그림과 같게)."""
-    up = np.array([0, 0, 1.0]) if abs(d[2]) < 0.9 else np.array([0, 1.0, 0])
-    x = np.cross(up, d); x /= np.linalg.norm(x); y = np.cross(d, x)
+    x, y = _basis(d, up)
     g = (np.arange(size) + 0.5) / size * 2 - 1
     gx, gy = np.meshgrid(g * r * 1.05, -g * r * 1.05)
     O = c + d * (far or r) * 3 + gx[..., None] * x + gy[..., None] * y
@@ -107,14 +106,14 @@ def shape_visual(Vo, Fo, Vp, Fp, size=320):
                 cam=dict(c=c, r=r, size=size, dirs=kept))                                             
 
 
-def _basis(d):
-    up = np.array([0, 0, 1.0]) if abs(d[2]) < 0.9 else np.array([0, 1.0, 0])
+def _basis(d, up=None):   # up: 'y' draws the picture with the Y axis up (report pictures only; the score is measured with Z up)
+    v = np.array([[0, 0, 1.0], [0, 1.0, 0]] if up != 'y' else [[0, 1.0, 0], [0, 0, -1.0]]); up = v[0] if abs(d @ v[0]) < 0.9 else v[1]
     x = np.cross(up, d); x /= np.linalg.norm(x); return x, np.cross(d, x)
 
 
 def project(cam, i, P):
     """shape_visual 그림 i(=imgs 순서)에서 점 P가 찍히는 픽셀(열, 행) — _ray_img 와 같은 평행 투영."""
-    d = DIRS[cam['dirs'][i]]; x, y = _basis(d); R = cam['r'] * 1.05; q = np.asarray(P, float) - cam['c']; n = cam['size']
+    d = DIRS[cam['dirs'][i]]; x, y = _basis(d, cam.get('up')); R = cam['r'] * 1.05; q = np.asarray(P, float) - cam['c']; n = cam['size']
     return ((q @ x / R + 1) / 2 * n - 0.5, (1 - q @ y / R) / 2 * n - 0.5)
 
 
@@ -127,16 +126,16 @@ def crop_scenes(Vo, Fo, Vp, Fp):
 
 def crop_pair(sc, cam, i, P, h, size=320, cut=None):
     """그림 i와 같은 방향에서 점 P 둘레(반폭 h)만 크게 다시 그림(원본, 결과). 카메라 자리·조명은 전체 그림과 같음. sc = crop_scenes()."""
-    d = DIRS[cam['dirs'][i]]; x, y = _basis(d); q = np.asarray(P, float) - cam['c']
+    d = DIRS[cam['dirs'][i]]; x, y = _basis(d, cam.get('up')); q = np.asarray(P, float) - cam['c']
     c2 = np.asarray(P, float) if cut else cam['c'] + (q @ x) * x + (q @ y) * y   # cut: start this far in front of P, leaving out walls between the camera and P
-    io, _ = _ray_img(sc[0], c2, d, h / 1.05, size, far=cut / 3 if cut else cam['r']); ip, _ = _ray_img(sc[1], c2, d, h / 1.05, size, far=cut / 3 if cut else cam['r'])
+    io, ip = (_ray_img(s, c2, d, h / 1.05, size, far=cut / 3 if cut else cam['r'], up=cam.get('up'))[0] for s in sc[:2])
     return np.repeat(io[..., None], 3, 2), np.repeat(ip[..., None], 3, 2)
 
 
 def cut_pair(sc, cam, i, P, cut):
     """The whole model from view i, cut open this far in front of P (original, result)."""
     d = DIRS[cam['dirs'][i]]; c2 = cam['c'] + ((np.asarray(P, float) - cam['c']) @ d) * d
-    io, _ = _ray_img(sc[0], c2, d, cam['r'], cam['size'], far=cut / 3); ip, _ = _ray_img(sc[1], c2, d, cam['r'], cam['size'], far=cut / 3)
+    io, ip = (_ray_img(s, c2, d, cam['r'], cam['size'], far=cut / 3, up=cam.get('up'))[0] for s in sc[:2])
     return np.repeat(io[..., None], 3, 2), np.repeat(ip[..., None], 3, 2)
 
 

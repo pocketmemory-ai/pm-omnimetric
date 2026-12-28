@@ -56,7 +56,9 @@ def _from_usd(p):
     for x in prims:
         if x.IsInstance(): proto[str(x.GetPrototype().GetPath())] += 1
     def node(x):
-        is_mesh = x.IsA(UsdGeom.Mesh) or (x.IsInstance() and not any(c.IsA(UsdGeom.Mesh) for c in Usd.PrimRange(x, Usd.TraverseInstanceProxies())))
+        is_mesh = x.IsA(UsdGeom.Mesh)
+        if x.IsInstance() and not is_mesh:   # an instance of a basic shape (cube, cylinder) is a part; an instanced material or an empty one is not
+            in_ = [c for c in Usd.PrimRange(x, Usd.TraverseInstanceProxies()) if c.IsA(UsdGeom.Gprim)]; is_mesh = bool(in_) and not any(c.IsA(UsdGeom.Mesh) for c in in_)
         mat = UsdShade.MaterialBindingAPI(x).ComputeBoundMaterial()[0] if is_mesh else None
         attrs = {(('extras:' + a.GetDisplayName()) if a.GetName().startswith('extras:') and a.GetDisplayName() else a.GetName()): str(a.Get())
                  for a in x.GetAttributes() if a.IsCustom() and not a.GetName().startswith('primvars:')}                                        

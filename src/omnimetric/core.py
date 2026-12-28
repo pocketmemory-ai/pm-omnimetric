@@ -493,13 +493,13 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
     if comps:                                                                                                           
         try:
             lo_, ext_ = Pa.min(0), np.maximum(Pa.max(0) - Pa.min(0), 1e-12); bad_ = np.isin(loc['comp'], list(comps))
-            pk_ = _part_keys(A.names, A.parts, getattr(A, 'chains', None)) if getattr(A, 'names', None) else None
+            np_ = _name_parts(A, B) or ((_part_keys(A.names, A.parts, getattr(A, 'chains', None)), None, A.FP_clean) if getattr(A, 'names', None) and hasattr(A, 'FP_clean') else None); pk_ = np_[0] if np_ else None
             for c, v in comps.items():
                 v['box'] = np.clip((np.array(v['center']) - lo_) / ext_, 0, 1).round(2).tolist()
-                if pk_ and hasattr(A, 'FP_clean'):
-                    v['part'] = pk_[int(np.bincount(A.FP_clean[fia[loc['comp'] == c]]).argmax())]
+                if pk_:
+                    v['part'] = pk_[int(np.bincount(np_[2][fia[loc['comp'] == c]]).argmax())]
                     if (~bad_).any():
-                        j_ = int(np.argmin(((Pa[~bad_] - np.array(v['center'])) ** 2).sum(1))); v['near'] = pk_[int(A.FP_clean[fia[~bad_][j_]])]
+                        j_ = int(np.argmin(((Pa[~bad_] - np.array(v['center'])) ** 2).sum(1))); v['near'] = pk_[int(np_[2][fia[~bad_][j_]])]
         except Exception as e:
             notes.append(f'사라진 부품 자리 설명 실패: {type(e).__name__}')
                                                                         
@@ -520,9 +520,10 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             notes.append(f'{", ".join(sorted(set(drop_h)))} 표시는 결과에 새로 뚫린 구멍(원본 표면 {hole_pct:.2f}%) 때문이라 뺌')
                                                                                                      
                                                                   
-    if comps and any(f['code'] == 'MISSING' for f in flags) and getattr(A, 'names', None) and getattr(B, 'names', None):
+    np_ = _name_parts(A, B); npa_ = np_ or ((_part_keys(A.names, A.parts, getattr(A, 'chains', None)), None, A.FP_clean) if getattr(A, 'names', None) and hasattr(A, 'FP_clean') else None)
+    if comps and any(f['code'] == 'MISSING' for f in flags) and np_:
         try:
-            gone_ = set(_part_keys(A.names, A.parts, getattr(A, 'chains', None))) - set(_part_keys(B.names, B.parts, getattr(B, 'chains', None)))
+            gone_ = set(np_[0]) - set(np_[1])
             if gone_ and all(v.get('part') in gone_ for v in comps.values()):
                 for v in comps.values(): v['kind'] = '사라짐'
                 drop_g = ['COLLAPSE']
@@ -539,12 +540,11 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                                                                                                             
                                                                                                                             
                                                                                 
-    if (not any(f['code'] in ('SCALE', 'OFFSET', 'MIRROR', 'ROTATED') for f in flags) and A.parts >= 2
-            and getattr(A, 'names', None) and getattr(B, 'names', None)):
+    if (not any(f['code'] in ('SCALE', 'OFFSET', 'MIRROR', 'ROTATED') for f in flags) and A.parts >= 2 and np_):
         try:
-            ka_s = _part_keys(A.names, A.parts, getattr(A, 'chains', None)); kb_s = set(_part_keys(B.names, B.parts, getattr(B, 'chains', None)))
+            ka_s, kb_s, fp_s = np_[0], set(np_[1]), np_[2]
             seen_ = {v.get('part') for v in comps.values() if v.get('kind') == '사라짐'}
-            pp_ = A.FP_clean[fia]
+            pp_ = fp_s[fia]
             kpp_ = np.asarray(ka_s, dtype=object)[pp_]                                                                             
             hidp_ = set(kpp_.tolist()) - set(kpp_[~hid].tolist()) if preset != 'simulation' else set()
             gone_s = sorted({k for k in ka_s if k not in kb_s} - seen_)
@@ -553,18 +553,9 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             if gone_s and kept_ >= 0.5 and len(gone_s) <= 50:
                 lo_s, ext_s = Pa.min(0), np.maximum(Pa.max(0) - Pa.min(0), 1e-12)
                 for k in gone_s:
-                    Fk = Fa[np.isin(A.FP_clean, [j for j, kk in enumerate(ka_s) if kk == k])]
-                    if len(Fk) == 0: continue
-                    Vk = A.V[np.unique(Fk)]; size_k = float(np.linalg.norm(Vk.max(0) - Vk.min(0)))
-                    if size_k <= 0: continue
-                    sel_k = np.isin(A.FP_clean, [j for j, kk in enumerate(ka_s) if kk == k])
-                    if sel_k.all(): continue
-                    eps_k = 0.0002 * diag   # not tied to the part size: a 5 m floor can sit 5 mm above the next panel
-                    pk = G.sample(A.V, Fk, 300, seed=G.SEED + 11)[0]
-                    do_ = G.Surf(A.V, Fa[~sel_k]).closest(pk)[0]; use_ = do_ > eps_k                          
-                    if use_.sum() < 30: continue
-                    pk, do_ = pk[use_], do_[use_]; dk = SB.closest(pk)[0]
-                    far_k = float(np.mean(dk >= 0.8 * do_))
+                    wg_ = _whole_gone(A.V, Fa, np.isin(fp_s, [j for j, kk in enumerate(ka_s) if kk == k]), SB, diag)
+                    if wg_ is None: continue
+                    far_k, pk, dk, size_k = wg_
                     if far_k >= 0.9:
                         cen_k = pk.mean(0)
                         small_.append(dict(pct_of_part=round(100 * far_k, 1), pct_visible=round(100 * far_k, 1), median_rel=float(np.median(dk) / size_k),
@@ -594,6 +585,28 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                 notes.append(f'작은 부품 빠짐 {len(small_)}개({", ".join(v["part"] for v in small_)}) — 이름이 결과에 없고, 그 부품 표면 점 90% 이상의 자리에 결과엔 이웃 면만 남음(두 방법 일치)')
         except Exception as e:
             notes.append(f'작은 부품 빠짐 점검 실패: {type(e).__name__}')
+    if npa_ and any(v.get('kind') == '사라짐' for v in comps.values()):   # one part made of several separate shapes (a rack: posts, shelves) is one missing part, when all of it is gone
+        try:
+            ka_g = np.asarray(npa_[0], dtype=object); by_ = {}
+            for c, v in comps.items():
+                if v.get('part'): by_.setdefault(v['part'], []).append(c)
+            many_ = [(k, cs) for k, cs in by_.items() if len(cs) > 1 and any(comps[c]['kind'] == '사라짐' for c in cs)]
+            for k, cs in many_ if len(many_) <= 50 else ():
+                wg_ = _whole_gone(A.V, Fa, (ka_g == k)[npa_[2]], SB, diag)
+                if wg_ is None or wg_[0] < 0.9: continue
+                far_k, pk, dk, size_k = wg_; keep_ = next(c for c in cs if comps[c]['kind'] == '사라짐')
+                for c in cs:
+                    if c != keep_: del comps[c]
+                comps[keep_].update(part_size=size_k, max_err=max(comps[keep_]['max_err'], float(dk.max())), shapes=len(cs),
+                                    box=np.clip((pk.mean(0) - Pa.min(0)) / np.maximum(Pa.max(0) - Pa.min(0), 1e-12), 0, 1).round(2).tolist())
+                oth_ = (ka_g != k)[npa_[2][fia]]
+                if oth_.any(): comps[keep_]['near'] = str(ka_g[npa_[2][fia][oth_][int(np.argmin(((Pa[oth_] - np.array(comps[keep_]['center'])) ** 2).sum(1)))]])
+            n_m = sum(1 for v in comps.values() if v.get('kind') == '사라짐')
+            for f in flags:
+                if f['code'] == 'MISSING': f['msg'] = _re_sub_n(f['msg'], n_m)
+            if not any(v.get('kind') == '붕괴' for v in comps.values()): flags[:] = [f for f in flags if f['code'] != 'COLLAPSE']
+        except Exception as e:
+            notes.append(f'빠진 부품 세기 실패: {type(e).__name__}')
                                                                                                     
                                                                              
     eb_c = dba / np.clip(loc['comp_diag'], 0.01 * diag, diag)[nn]
@@ -1010,6 +1023,38 @@ def _part_keys(names, n, chains=None):
         if p_ != nm and (p_ in known or (chains and i_ < len(chains) and chains[i_] and chains[i_][0] == p_)): keys.append(p_); continue                                 
         seen[nm] = seen.get(nm, 0) + 1; keys.append(nm if seen[nm] == 1 else f'{nm}#{seen[nm]}')
     return keys
+
+
+def _re_sub_n(s, n):
+    import re as _re
+    return _re.sub(r'(의심 )\d+(개)', rf'\g<1>{n}\g<2>', s, count=1)
+
+
+def _whole_gone(V, F, sel, SB, diag):
+    """How much of a part (faces sel of the original) has only its neighbours left at its place in the result.
+    (share of its points, the points, their distance to the result, size of the part), or None when it cannot be told."""
+    if not sel.any() or sel.all(): return None
+    Fk = F[sel]; Vk = V[np.unique(Fk)]; size = float(np.linalg.norm(Vk.max(0) - Vk.min(0)))
+    if size <= 0: return None
+    p = G.sample(V, Fk, 300, seed=G.SEED + 11)[0]
+    do = G.Surf(V, F[~sel]).closest(p)[0]; use = do > 0.0002 * diag   # not tied to the part size: a 5 m floor can sit 5 mm above the next panel
+    if use.sum() < 30: return None
+    p, do = p[use], do[use]; dk = SB.closest(p)[0]
+    return float(np.mean(dk >= 0.8 * do)), p, dk, size
+
+
+def _name_parts(A, B):
+    """(part names of A, part names of B, part number of each face of A) for the checks that look for a whole part by its name, or None without names.
+    USD keeps its names in PN (mesh, parent): the level that more parts of both files share is used."""
+    import re as _re
+    usd = [getattr(M, 'PN', None) is not None for M in (A, B)]
+    if not any(usd):
+        if not (getattr(A, 'names', None) and getattr(B, 'names', None) and hasattr(A, 'FP_clean')): return None
+        return _part_keys(A.names, A.parts, getattr(A, 'chains', None)), _part_keys(B.names, B.parts, getattr(B, 'chains', None)), A.FP_clean
+    if not all(u or getattr(M, 'names', None) for u, M in zip(usd, (A, B))): return None
+    def raw(M, u, lv): return [_re.sub(r'\W', '_', str((M.PN[i][lv] if u else M.names[i]) or '')) for i in range(len(M.PN) if u else len(M.names))]
+    ra, rb = max(((raw(A, usd[0], lv), raw(B, usd[1], lv)) for lv in (0, 1)), key=lambda p: len(set(p[0]) & set(p[1])))
+    return _part_keys(ra, len(ra)), _part_keys(rb, len(rb)), A.PI_clean if usd[0] else A.FP_clean
 
 
 def _part_index(M, F, level=0):
