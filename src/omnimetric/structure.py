@@ -247,7 +247,17 @@ def _by_product(A, B):
     have = Counter(norm(n['name']) for n in B); al = [n for n in A if n.get('product')]
     hit = lambda k: sum(min(v, have[x]) for x, v in Counter(norm(n[k]) for n in al).items())
     if not al or hit('product') <= hit('name'): return A
-    return [dict(n, name=n.get('product') or n['name'], parent=n.get('up_product') or n['parent']) for n in A]
+    return [dict(n, nameless=(n['name'] or '').startswith('=>['), name=n.get('product') or n['name'], parent=n.get('up_product') or n['parent']) for n in A]
+
+
+def _nameless_owner(A, mB):
+    """[(part, material)] of the original. A STEP part without a name gets '=>[0:1:1:6]' from the reader and its bodies have their own names in the result,
+    so its materials can never match by part name. Match those by material name, only with result parts that no named original part claims."""
+    rows = [(_mat_owner(n), m, bool(n.get('nameless') or re.fullmatch(r'=>\[[\d:]+\]', n['name'] or ''))) for n in A for m in n['materials']]
+    named, by = {o for o, _, x in rows if not x}, {}
+    for o, m in mB:
+        if o not in named: by.setdefault(m, []).append(o)
+    return [(by[m].pop(), m) if x and by.get(m) else (o, m) for o, m, x in rows]
 
 
 def compare(A, B):
@@ -274,7 +284,8 @@ def compare(A, B):
     pset_absent = 0 if pset_ok else sum(k.startswith('pset:') for n in A for k in n['attrs'])   # not compared: the result format has none
     tool_meta = sum(_is_tool_meta(n, k, v) for n in A for k, v in n['attrs'].items())
     uA, uB = _uv_parts(A), _uv_parts(B)
-    mA = [(_mat_owner(n), m) for n in A for m in n['materials']]; mB = [(_mat_owner(n), m) for n in B for m in n['materials']]
+    mB = [(_mat_owner(n), m) for n in B for m in n['materials']]
+    mA = _nameless_owner(A, mB)
     iA = sum(n['instanced'] for n in A); iB = sum(n['instanced'] for n in B)
     items = dict(
         names=dict(keep=_ms(nA, nB), orig=len(nA), result=len(nB)),
