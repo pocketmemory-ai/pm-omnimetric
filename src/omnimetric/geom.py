@@ -76,11 +76,12 @@ class Surf:
         The fast query can give far too long distances near thin triangles; with thousands of such points a fixed number of rounds left some of them on top.
         first = points of the first round, window = points of the rounds after it (doubled from the sixth on), skip = points that do not count."""
         done = np.zeros(len(d), bool); rough = np.zeros(len(d), bool); n = first; turn = 0
+        noise = 1e-6 * float(np.abs(self.V).max()) if len(self.V) else 0.0   # the fast query works in float32: below this, two equal surfaces already differ
         while True:
             dd = d if skip is None else np.where(skip, 0.0, d)
             k = _par.topk(dd, n); k = k[~done[k] & (dd[k] > 0)]; top = _par.topk(dd, EXACT)
             k = np.union1d(k, top[rough[top] & (dd[top] > 0)]); w = _par.topk(dd, window)
-            if turn and not ((~done[w] | rough[w] & np.isin(w, top)) & (dd[w] > 0)).any(): break   # everything that could be the largest is exact
+            if turn and not ((~done[w] | rough[w] & np.isin(w, top)) & (dd[w] > (0 if turn < 5 else noise))).any(): break   # everything that could be the largest is exact (or only rounding noise is left: a copy of the original would be measured again point by point)
             if not len(k): break
             rest = self.exact(P, k, d, pid, bary, top=top); done[k] = True; rough[k] = False; rough[rest] = True
             turn += 1; n = window if turn < 6 else min(2 * n, len(d))
