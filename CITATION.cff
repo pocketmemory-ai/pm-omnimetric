@@ -4,7 +4,7 @@ title: "PM OmniMetric"
 type: software
 authors:
   - name: "PocketMemory"
-version: 0.2.7
+version: 0.2.8
 date-released: 2026-12-29
 license: Apache-2.0
 repository-code: "https://github.com/pocketmemory-ai/pm-omnimetric"

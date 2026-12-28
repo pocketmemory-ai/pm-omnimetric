@@ -157,7 +157,7 @@ omnimetric gate original.step converted.glb --allow-review --json-out verdict.js
 In GitHub Actions, the same gate is one step ([PM OmniMetric gate on GitHub Marketplace](https://github.com/marketplace/actions/pm-omnimetric-gate)). It writes the verdict to the job summary and keeps the full report as an artifact:
 
 ```yaml
-- uses: pocketmemory-ai/pm-omnimetric@v0.2.7
+- uses: pocketmemory-ai/pm-omnimetric@v0.2.8
   with:
     original: models/robot.step
     converted: build/robot.glb
@@ -359,7 +359,7 @@ If you use PM OmniMetric in a paper or a report, please cite it. GitHub shows th
 
 ## Version and changes
 
-`omnimetric --version` prints the package version and the measuring engine version, for example `pm-omnimetric 0.2.7 (engine 2.9.9-rd36)`. Every report shows the engine version next to its result, and `omnimetric-verify` uses it to recompute the report ID. The engine number is the same one PM AutoTwin Studio uses for these checks. What changed in each release: [CHANGELOG.md](https://github.com/pocketmemory-ai/pm-omnimetric/blob/main/CHANGELOG.md).
+`omnimetric --version` prints the package version and the measuring engine version, for example `pm-omnimetric 0.2.8 (engine 2.9.9-rd36)`. Every report shows the engine version next to its result, and `omnimetric-verify` uses it to recompute the report ID. The engine number is the same one PM AutoTwin Studio uses for these checks. What changed in each release: [CHANGELOG.md](https://github.com/pocketmemory-ai/pm-omnimetric/blob/main/CHANGELOG.md).
 
 ## What is open and what is not
 
