@@ -11,6 +11,7 @@ TEXT = {
     'flipped': dict(en='faces pointing the wrong way', ko='앞뒤가 뒤집힌 면', ja='表裏が反転した面'),
 }
 LEAD = dict(en='A pass does not rule out: {l}.', ko='합격이어도 놓칠 수 있는 것: {l}.', ja='合格でも見落とす可能性があるもの：{l}。')
+LEAD_SEEN = dict(en='This check can miss: {l}.', ko='이 검사가 놓칠 수 있는 것: {l}.', ja='この検査が見落とす可能性があるもの：{l}。')   # review or fail: do not start with the word "pass"
 SEP = dict(en='; ', ko=', ', ja='、')
 
 
@@ -25,4 +26,5 @@ def of(A, B, info, shape_score, color_score):
 def text(r, lang='en'):
     """One sentence for people, or None for a report made before 0.2.7."""
     codes = [c for c in ((r.get('scope') or {}).get('can_miss') or []) if c in TEXT]
-    return LEAD[lang].format(l=SEP[lang].join(TEXT[c][lang] for c in codes)) if codes else None
+    lead = LEAD if r.get('verdict') in (None, '합격', 'pass') else LEAD_SEEN
+    return lead[lang].format(l=SEP[lang].join(TEXT[c][lang] for c in codes)) if codes else None

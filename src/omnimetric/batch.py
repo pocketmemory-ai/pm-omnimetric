@@ -80,9 +80,8 @@ def _why(c):
     msg = ""
     if lead:
         msg = lead[0].get("message") or lead[0].get("code") or ""
-        if lead[0].get("code") == "HOLES" and " — " in msg:   # the fact comes after the advice in this message
-            msg = msg.split(" — ", 1)[1]
-            msg = msg[:1].upper() + msg[1:]
+        if lead[0].get("code") == "HOLES":   # small holes: the fact only, without the advice
+            msg = msg.split(" — that is why", 1)[0]
     sc = c.get("fidelity_score")
     if c.get("verdict") == "fail" and not any(f.get("level") == "critical" for f in lead) and isinstance(sc, (int, float)):
         return f"overall score {sc:.1f} (below 75 is a fail)" + ("; " + msg if msg else "")

@@ -364,7 +364,10 @@ def load(path, tmpdir=None):
                                                                                                                  
             vn0 = geo._cache.cache.get('vertex_normals') if hasattr(geo, '_cache') else None
             vn0 = None if vn0 is None or len(vn0) != len(geo.vertices) else np.asarray(vn0)[used]
+            col0 = getattr(geo.visual, 'vertex_attributes', {}).get('color')
+            col0 = None if col0 is None or len(col0) != len(geo.vertices) else np.asarray(col0)[used]
             geo = geo.copy(); geo.remove_unreferenced_vertices()
+            if col0 is not None and len(col0) == len(geo.vertices): geo.visual.vertex_attributes['color'] = col0   # trimesh before 5.2.6 drops it in copy(): a false 'color differs'
             if vn0 is not None and len(vn0) == len(geo.vertices): geo._cache.cache['vertex_normals'] = vn0
         NM.append(str(node)); made.append(bool((geo.metadata or {}).get('from_gltf_primitive')))
         try: CH.append(_chain(sc, node))

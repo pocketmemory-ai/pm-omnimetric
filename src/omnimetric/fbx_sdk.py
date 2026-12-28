@@ -213,7 +213,10 @@ def to_scene(path):
             for mid, g in subs:
                 gname = (f'{first}#mat{mid}' if len(subs) > 1 else first) + (f'@{fr}' if baked else '')
                 if gname not in sc.geometry:
-                    if baked: g = g.copy(); g.apply_transform(gT)
+                    if baked:
+                        col = getattr(g.visual, 'vertex_attributes', {}).get('color')
+                        g = g.copy(); g.apply_transform(gT)
+                        if col is not None: g.visual.vertex_attributes['color'] = col   # see load.py: copy() of trimesh before 5.2.6 drops it
                     sc.geometry[gname] = g
                 if len(subs) == 1:
                     sc.graph.update(frame_from=pf, frame_to=fr, matrix=np.linalg.solve(pW, Wn), geometry=gname)

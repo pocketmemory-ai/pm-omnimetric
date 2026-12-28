@@ -420,9 +420,10 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                 ar_ = max(min(x['m1_mm2'], x['m2_mm2']) for x in rg_)                                                                           
                 fa_ = (f'{ar_/100:,.0f} cm²' if ar_ >= 10000 else f'{ar_:,.0f} mm²' if ar_ >= 100 else f'{ar_:.2g} mm²')                                                 
                 lt_ = fr_ < 0.01; fp_ = '0.01%' if lt_ else f'{fr_:.2f}%'                                 
-                flags.append(dict(level='주의', code='HOLES', soft=True, msg=f'대부분의 용도에는 문제없습니다. 3D 프린트처럼 빈틈 없이 닫힌 모양이 꼭 필요할 때만 리포트에서 위치를 확인하세요 — 전체 겉면의 {fp_}{" 미만" if lt_ else ""}인 작은 구멍 {len(rg_)}곳{f"(가장 큰 곳 약 {fa_})" if ar_ < 100 else ""}.',                                                   
-                                  msgs=dict(en=f'Fine for most uses. Check the report only if you need a fully closed shape, as for 3D printing — {len(rg_)} small hole(s), {"under " if lt_ else ""}{fp_} of the whole surface{f" (largest about {fa_})" if ar_ < 100 else ""}.',
-                                            ja=f'ほとんどの用途では問題ありません。3Dプリントのようにすき間なく閉じた形が必要な場合だけ、レポートで場所をご確認ください — 表面全体の{fp_}{"未満" if lt_ else ""}の小さな穴が{len(rg_)}箇所{f"（最大 約{fa_}）" if ar_ < 100 else ""}。'), small=True))
+                # 앞은 사실, ' — ' 뒤는 그래서 '검토'인 까닭과 할 일(다른 까닭이 더 크거나 판정이 '검토'가 아니면 뒤를 뗌)
+                flags.append(dict(level='주의', code='HOLES', soft=True, msg=f'작은 구멍 {len(rg_)}곳이 새로 생겼습니다(전체 겉면의 {fp_}{" 미만" if lt_ else ""}{f", 가장 큰 곳 약 {fa_}" if ar_ < 100 else ""}) — 그래서 \'검토\'로 두었습니다. 화면으로 보는 용도라면 대개 그대로 쓸 수 있습니다. 3D 프린트나 시뮬레이션에 쓴다면 리포트에서 위치를 확인하세요.',
+                                  msgs=dict(en=f'{len(rg_)} new small hole{"" if len(rg_) == 1 else "s"} ({"under " if lt_ else ""}{fp_} of the whole surface{f", largest about {fa_}" if ar_ < 100 else ""}) — that is why this is a review. For viewing on screen, the result can usually be used as it is. For 3D printing or simulation, check the places in the report.',
+                                            ja=f'小さな穴が{len(rg_)}箇所、新しくできました（表面全体の{fp_}{"未満" if lt_ else ""}{f"、最大 約{fa_}" if ar_ < 100 else ""}） — そのため「要確認」としました。画面で見る用途なら、たいていそのまま使えます。3Dプリントやシミュレーションに使う場合は、レポートで場所をご確認ください。'), small=True))
         except Exception as e:
             notes.append(f'작은 구멍 점검 실패: {type(e).__name__}')
     if flip > 0.01: flags.append(dict(level='주의', code='FLIP', msg=f'면 방향 뒤집힘 {flip*100:.2f}%'))
@@ -774,7 +775,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             flags.append(dict(level='주의', code='TOLERANCE', msg=f'고객 허용 오차 {tol_mm:g}mm 넘음 — 최대 형상 차이 {tolr["max_mm"]:.3f}mm' + ('' if tolr['gap_max_mm'] is None else f', 부품 간격 변화 최대 {tolr["gap_max_mm"]:.3f}mm')))
     except Exception as e:
         notes.append(f'허용 오차 판정 실패: {type(e).__name__}')
-    dab_show = dab
+    dab_show = dab; byp_L = None
     if byp and byp['larger']:   # 보여 주는 최대 = 부품끼리 잰 큰 쪽(두 방법 일치할 때만). 점수(hd_rel)는 그대로
         chk_ = byp['_chk']; max_rng = [byp['max'], max(byp['ub'], max_rng[1] or 0)]
         if mchk: mchk = dict(mchk, value=max(chk_['value'], mchk['value']), at_main=chk_['at_main'], main=byp['max'], range=max_rng, diff=byp['max'] - chk_['value'], tol=chk_['tol'])
@@ -783,7 +784,9 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         hotspots.insert(0, dict(pos=byp['point'], dist=byp['max'], pct_diag=100 * byp['max'] / diag, side='orig' if byp['side'] == 'A' else 'result', mm=None if unit_m is None else 1000 * byp['max'] * unit_m))
         hd = byp['max']
         own_ = np.flatnonzero(byp['_ia'][fia] == byp['_a'])   # 부품 표(표시용)에도 같은 값
-        if len(own_): dab_show = dab.copy(); dab_show[own_[np.argmin(np.linalg.norm(Pa[own_] - np.asarray(byp['point']), axis=1))]] = hd
+        if len(own_):
+            o_ = own_[np.argmin(np.linalg.norm(Pa[own_] - np.asarray(byp['point']), axis=1))]
+            dab_show = dab.copy(); dab_show[o_] = hd; byp_L = float(La[o_])
     byp_sec = byp.pop('sec', None) if byp else None   # a running time belongs in 'run', not in the result the report ID is made from
     if byp: [byp.pop(k_, None) for k_ in ('_chk', '_a', '_ia')]
     if byp and byp['part'] and byp['agree'] and byp['max'] >= 0.99 * hd and (byp['larger'] or (tolr and tolr['verdict'] == '불합격') or _holes_not_all(flags)):
@@ -937,8 +940,9 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
         if v is not None and W.get(k, 0) > 0 and (v < 60 or far_):
             m, ms_ = f'{names[k]} 점수가 낮음({v:.1f})', None
             if k == 'hausdorff':                                                                
-                q_, lim_ = f'{100 * hd_rel:.2f}', f'{REVIEW_PCT_PART:g}'
                 i_, j_ = int(np.argmax(ea)), int(np.argmax(eb)); d_, L_ = (dab[i_], La[i_]) if ea[i_] >= eb[j_] else (dba[j_], Lb_[j_])
+                if byp_L and hd / byp_L > hd_rel: d_, L_ = hd, byp_L   # words only: the same value as the big number (part against the same part); the verdict still uses hd_rel
+                q_, lim_ = f'{100 * max(hd_rel, float(d_) / float(L_)):.2f}', f'{REVIEW_PCT_PART:g}'
                 w_ = lambda s_: '' if unit_m is None else s_.format(d=f'{1000 * float(d_) * unit_m:.1f}', L=f'{1000 * float(L_) * unit_m:.0f}')
                 ms_ = dict(ko=f"한 곳의 차이가 그 부품 크기의 {q_}%{w_('({d} mm, 부품 크기 {L} mm)')} — {lim_}%를 넘으면 검토",
                            en=f"One place differs by {q_}% of the size of its part{w_(' ({d} mm on a part of {L} mm)')} — above {lim_}% the verdict is at least 'review'",
@@ -953,11 +957,13 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
             flags.append(dict(level='주의', code='LOW_' + k.upper(), msg=ms_['ko'] if ms_ else m, **({'msgs': ms_} if ms_ else {})))
     used = {k: w for k, w in W.items() if w > 0 and S.get(k) is not None}
     fid = sum(S[k] * w for k, w in used.items()) / sum(used.values())
-    if (byp and byp.get('larger')) or _holes_not_all(flags):   # a part differs clearly: do not say the small holes are all there is
+    def _holes_fact():
         for f in flags:
             if f['code'] == 'HOLES' and f.get('small'):
-                for src_, k_, cut_ in ((f, 'msg', ' — '), (f['msgs'], 'en', ' — '), (f['msgs'], 'ja', ' — ')):
-                    src_[k_] = src_[k_].split(cut_, 1)[-1]; src_[k_] = src_[k_][:1].upper() + src_[k_][1:]
+                for src_, k_, end_ in ((f, 'msg', '.'), (f['msgs'], 'en', '.'), (f['msgs'], 'ja', '。')):
+                    a_, s_, _ = src_[k_].partition(' — ')
+                    if s_: src_[k_] = a_ + end_
+    if (byp and byp.get('larger')) or _holes_not_all(flags): _holes_fact()   # a part differs clearly: do not say the small holes are all there is
     root_ = [f['code'] for f in flags if f['code'] in ('SCALE', 'OFFSET', 'MIRROR', 'ROTATED')]
     if root_:                                                                                             
         for f in flags:
@@ -971,6 +977,7 @@ def _evaluate(orig, opt, preset, n, render, weights, align, info, tol_mm, total_
                else 'border' if tolr.get('border') else 'critical' if crit_f else None)
         jdg = dict(asked='tolerance', applied=why is None, reason=why, verdict_by_score=verdict)
         if why is None: verdict = '합격'                                  
+    if verdict != '검토': _holes_fact()
     out = dict(
         tool=f'PM OmniMetric {VERSION}', preset=preset, weights_used=used, fidelity=round(fid, 2) if verdict == '합격' else min(round(fid, 2), 99.99), verdict=verdict, verdict_code={'합격': 'pass', '검토': 'review', '불합격': 'fail'}[verdict], **({'judge': jdg} if jdg else {}), flags=[dict(f, level_code={'치명': 'critical', '주의': 'warning', '정보': 'info'}.get(f['level'], 'info')) for f in flags], notes=notes,
         metrics={
