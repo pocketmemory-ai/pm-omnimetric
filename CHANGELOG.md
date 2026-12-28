@@ -2,12 +2,14 @@
 
 Package version (pip) · engine version (shown in every report). Newest first.
 
-## 0.2.8 — STEP parts without a name, repeated names (unreleased) · engine 2.9.9-rd36
+## 0.2.8 — STEP parts without a name, repeated names (2026-12-29) · engine 2.9.9-rd36
+
+**0.2.7 was not published. Coming from 0.2.6, please read both sections: this one and 0.2.7 below.** The step from 0.2.6 also makes one limit stricter: a largest difference above 1% of the size of its part is now at least a "review".
 
 - **STEP originals with parts that have no name:** a correct result could get "materials 80%" and a warning that materials were lost. A part without a name cannot be matched to a part of the result by name, so its material was counted as missing. Such materials are now left out of the material score, and the report says how many were not checked. A material that is nowhere in the result still counts as lost.
 - **Repeated part names that were numbered anew:** when an original has `Tube:1`, `Tube:2` and the result calls them `Tube`, `Tube_1`, `Tube_2`, the names `Tube:2` and `Tube_2` are different parts. They were paired, so a correct result could get the distance to the next part as its largest difference (60 mm in one assembly) and fail a `--tol-mm` check. Such names are now left out of the part against part measurement; the whole-model distance still covers these parts. If a `--tol-mm` check of an assembly with repeated names failed before, please run it again.
 
-## 0.2.7 — fewer false warnings, safer file reading, progress lines (2026-12-29) · engine 2.9.9-rd36
+## 0.2.7 — fewer false warnings, safer file reading, progress lines (not published on its own, included in 0.2.8) · engine 2.9.9-rd36
 
 The six bundled example cases give the same verdicts and scores as in 0.2.6. This version removes false findings and reads more of what is in the files. One limit is stricter (next line). It does not look for more kinds of changes than 0.2.6: see "Limits" in the README for what a pass does not rule out.
 
