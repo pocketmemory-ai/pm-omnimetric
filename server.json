@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pocketmemory-ai/omnimetric-check",
   "title": "PM OmniMetric",
-  "description": "Checks a converted 3D model against its original and returns a geometry and part-level report.",
+  "description": "Check a converted GLB, OBJ or STL against its original for missing parts. Local: STEP, IFC, USD too.",
   "repository": {
     "url": "https://github.com/pocketmemory-ai/pm-omnimetric",
     "source": "github"
   },
   "websiteUrl": "https://github.com/pocketmemory-ai/pm-omnimetric",
-  "version": "0.2.8",
+  "version": "0.2.9-1",
   "packages": [
     {
       "registryType": "pypi",
@@ -16,8 +16,22 @@
       "identifier": "pm-omnimetric",
       "version": "0.2.8",
       "runtimeHint": "uvx",
-      "runtimeArguments": [{ "type": "named", "name": "--python", "value": "3.12" }],
-      "transport": { "type": "stdio" }
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--python",
+          "value": "3.12"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://pocketmemory-ai-omnimetric.hf.space/gradio_api/mcp/"
     }
   ]
 }
