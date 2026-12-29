@@ -45,13 +45,15 @@ omnimetric examples/real/cell_base.glb examples/real/cell_merged_no_names.glb --
 
 The second file has exactly the same shape, but its 72 parts were merged into one unnamed mesh. A shape-only comparison would pass it; OmniMetric fails it because the part names and hierarchy are gone.
 
-The report shows where it happened, original on the left and result on the right:
+The same kind of check on a much larger model, a ship engine room with one bolt removed:
 
-![The missing M8 screw: red in the original, gone in the result](https://raw.githubusercontent.com/pocketmemory-ai/pm-omnimetric/main/docs/missing_screw_original_vs_result.png)
+![Ship engine room with one bolt missing, enlarged, and the verdict FAIL](https://raw.githubusercontent.com/pocketmemory-ai/pm-omnimetric/main/docs/engine_room_missing_bolt.png)
+
+*In-house test on a purchased sample model, one bolt removed on purpose. That bolt is two pieces in the file. The model itself is not included in this repository.*
 
 ### Why not just a distance check?
 
-- **Part by part, not one number.** A single average distance for the whole model hides a missing screw. OmniMetric measures every part against its own size, so the screw above fails the check.
+- **Part by part, not one number.** A single average distance for the whole model hides a missing screw. OmniMetric measures every part against its own size, so a single missing screw or bolt can fail the check.
 - **More than shape.** Part names, the part tree and attributes are compared too, so a model that looks right but lost its structure is caught.
 - **A verdict with the reason.** Pass, review or fail for the use you pick (viewing, simulation or rendering), with the part and the criterion that decided it.
 - **Anyone can check the report.** Each report carries a fingerprint of its inputs, settings and results, and `omnimetric-verify` confirms it was not edited. The measurement rules are open (Apache-2.0).
@@ -64,12 +66,6 @@ The report shows where it happened, original on the left and result on the right
 - An automated conversion runs in CI, and the build should stop when it loses parts.
 
 It does not matter which tool made the converted file: OmniMetric only needs the two files.
-
-<details><summary>First page of the report (demo/report_en.html)</summary>
-
-![PM OmniMetric report, first page](https://raw.githubusercontent.com/pocketmemory-ai/pm-omnimetric/main/docs/report_example.png)
-
-</details>
 
 Built by PocketMemory while preparing robot CAD for NVIDIA Isaac Sim — [read the write-up](https://www.pocketmemory.co.kr/news/robot-cad-to-isaac-sim?utm_source=github&utm_medium=readme&utm_campaign=nvidia-article) (after review, NVIDIA's team promoted it on the official NVIDIA Robotics page; not a certification or partnership).
 
